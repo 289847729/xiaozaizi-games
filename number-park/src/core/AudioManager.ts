@@ -1,6 +1,75 @@
 import type Phaser from 'phaser';
 import { AUDIO_CONFIG, REGISTRY_KEYS } from '../config';
 
+/** §M3.1：语音回调超时兜底的最长时间（毫秒）。 */
+const VOICE_CALLBACK_MAX_TIMEOUT_MS = 6000;
+
+/** 尝试从缓存读取音频时长（秒）；无法确定时返回 undefined。 */
+function getAudioDurationSec(scene: Phaser.Scene, key: string): number | undefined {
+  const data = scene.cache.audio.get(key);
+  if (data && typeof data === 'object' && 'duration' in data) {
+    const dur = (data as { duration: number }).duration;
+    if (typeof dur === 'number' && dur > 0 && Number.isFinite(dur)) return dur;
+  }
+  return undefined;
+}
+
+/** 计算语音序列的超时时间：各段时长之和 + 1 秒，最长 6 秒。 */
+export function computeVoiceTimeoutMs(scene: Phaser.Scene, keys: readonly string[]): number {
+  let total = 0;
+  for (const key of keys) {
+    const dur = getAudioDurationSec(scene, key);
+    if (dur === undefined) return VOICE_CALLBACK_MAX_TIMEOUT_MS;
+    total += dur;
+  }
+  return Math.min(VOICE_CALLBACK_MAX_TIMEOUT_MS, Math.round((total + 1) * 1000));
+}
+
+/**
+ * §M3.1：播放语音序列并在回调上加超时兜底。
+ * 超时时间 = 各段时长之和 + 1 秒（最长 6 秒）；超时后照常调用 onComplete。
+ * 返回兜底计时器，调用方可加入自己的清理列表。
+ */
+export function playSequenceWithFallback(
+  scene: Phaser.Scene,
+  audio: AudioManager,
+  keys: string[],
+  onComplete: () => void,
+): Phaser.Time.TimerEvent {
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    timer.remove();
+    onComplete();
+  };
+  const timeoutMs = computeVoiceTimeoutMs(scene, keys);
+  const timer = scene.time.delayedCall(timeoutMs, finish);
+  audio.playSequence(keys, finish);
+  return timer;
+}
+
+/** 单条语音 + 超时兜底的便捷封装。 */
+export function playVoiceWithFallback(
+  scene: Phaser.Scene,
+  audio: AudioManager,
+  key: string,
+  onComplete: () => void,
+): Phaser.Time.TimerEvent {
+  return playSequenceWithFallback(scene, audio, [key], onComplete);
+}
+
+/** speakNumber + 超时兜底的便捷封装。 */
+export function speakNumberWithFallback(
+  scene: Phaser.Scene,
+  audio: AudioManager,
+  n: number,
+  onComplete: () => void,
+): Phaser.Time.TimerEvent {
+  const clamped = Math.max(0, Math.min(100, Math.floor(n)));
+  return playSequenceWithFallback(scene, audio, [`num.${clamped}`], onComplete);
+}
+
 export interface SoundInstanceLike {
   play(config?: { volume?: number; loop?: boolean }): boolean | void;
   stop(): boolean | void;

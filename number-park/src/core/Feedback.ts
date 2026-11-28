@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ThemeConfig } from '../themes/types';
-import { AudioManager } from './AudioManager';
+import { AudioManager, playVoiceWithFallback } from './AudioManager';
 
 export interface MascotHandle {
   setTexture(key: string): unknown;
@@ -68,7 +68,7 @@ export class Feedback {
         ? praiseList[Math.floor(Math.random() * praiseList.length)]
         : 'praise.common.1';
 
-    audio.playVoice(praiseKey, () => onComplete?.());
+    playVoiceWithFallback(scene, audio, praiseKey, () => onComplete?.());
   }
 
   static playWrongFirst(opts: WrongFirstOptions): void {
@@ -89,7 +89,7 @@ export class Feedback {
     const { scene, correctCard, runDemo } = opts;
     const audio = AudioManager.get(scene);
 
-    audio.playVoice('fb.demo', () => {
+    playVoiceWithFallback(scene, audio, 'fb.demo', () => {
       runDemo(() => {
         correctCard?.setGlow?.(true);
       });

@@ -75,9 +75,9 @@ export class TenFrame {
 
     this.tenPill = scene.add.graphics();
     this.tenPill.fillStyle(0xf59e0b, 1);
-    this.tenPill.fillRoundedRect(88, 306, 90, 36, 18);
+    this.tenPill.fillRoundedRect(88, 322, 90, 36, 18);
     this.tenLabel = scene.add
-      .text(133, 324, '10', {
+      .text(133, 340, '10', {
         fontFamily: FONT_NUMBER,
         fontSize: '26px',
         fontStyle: 'bold',

@@ -106,6 +106,21 @@ export class PreloadScene extends Phaser.Scene {
       this.load.audio(key, `audio/common/${key}.mp3`);
     }
 
+    // §M3.1：一次性预加载全部算式与答案语音（eq.* / ans.*，共 760 个小文件），
+    // 避免每题临时加载在场景重启时回调丢失导致流程卡住。
+    for (let a = 1; a <= 19; a++) {
+      for (let b = 1; a + b <= 20; b++) {
+        this.load.audio(`eq.add.${a}.${b}`, `audio/common/eq.add.${a}.${b}.mp3`);
+        this.load.audio(`ans.add.${a}.${b}`, `audio/common/ans.add.${a}.${b}.mp3`);
+      }
+    }
+    for (let a = 2; a <= 20; a++) {
+      for (let b = 1; b < a; b++) {
+        this.load.audio(`eq.sub.${a}.${b}`, `audio/common/eq.sub.${a}.${b}.mp3`);
+        this.load.audio(`ans.sub.${a}.${b}`, `audio/common/ans.sub.${a}.${b}.mp3`);
+      }
+    }
+
     for (const gameId of ['arith', 'compare', 'sequence']) {
       this.load.audio(`nav.game.${gameId}`, `audio/common/nav.game.${gameId}.mp3`);
     }

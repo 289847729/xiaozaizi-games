@@ -6,7 +6,7 @@ import {
   REGISTRY_KEYS,
   SCENE_KEYS,
 } from '../../config';
-import { AudioManager } from '../../core/AudioManager';
+import { AudioManager, playVoiceWithFallback, playSequenceWithFallback } from '../../core/AudioManager';
 import type { DifficultyEngine } from '../../core/DifficultyEngine';
 import { Feedback } from '../../core/Feedback';
 import type { ProgressStore, SymbolKey } from '../../core/ProgressStore';
@@ -126,7 +126,10 @@ export class ArithScene extends Phaser.Scene {
       Feedback.playLevelUp(this, this.theme, this.mascot);
       this.scheduleQuestionTimer(950, () => this.startCurrentQuestion());
     } else {
-      this.startCurrentQuestion();
+      // §M3.1：create() 执行期间场景状态是 CREATING，scene.isActive() 仍为 false，
+      // 直接启动首题会被 presentQuestionSequence 的守卫拦下导致流程卡死。
+      // 延迟到下一帧（场景进入 RUNNING 之后）再启动首题。
+      this.scheduleQuestionTimer(1, () => this.startCurrentQuestion());
     }
   }
 
@@ -242,27 +245,7 @@ export class ArithScene extends Phaser.Scene {
     this.levelBadgeText?.setText(`L${this.level}`);
     this.updateProgressStarHighlight();
 
-    const eqKey = this.getEquationAudioKey(question);
-    const ansKey = this.getAnswerAudioKey(question);
-    this.ensureAudioKeysLoaded([eqKey, ansKey], () => {
-      if (!this.scene.isActive() || token !== this.questionToken) return;
-      this.presentQuestionSequence(question, token);
-    });
-  }
-
-  /** 按需加载当前算式的题目与答案语音，避免开局一次预加载 760 个音频文件。 */
-  private ensureAudioKeysLoaded(keys: readonly string[], onReady: () => void): void {
-    const missing = keys.filter((k) => !this.cache.audio.exists(k));
-    if (missing.length === 0) {
-      onReady();
-      return;
-    }
-
-    for (const key of missing) {
-      this.load.audio(key, `audio/common/${key}.mp3`);
-    }
-    this.load.once(Phaser.Loader.Events.COMPLETE, onReady);
-    this.load.start();
+    this.presentQuestionSequence(question, token);
   }
 
   private presentQuestionSequence(q: ArithQuestion, token: number): void {
@@ -557,13 +540,14 @@ export class ArithScene extends Phaser.Scene {
         });
       }
 
-      audio.playVoice(step.audioKey, () => {
+      const fallbackTimer = playVoiceWithFallback(this, audio, step.audioKey, () => {
         if (!this.scene.isActive() || token !== this.questionToken) {
           audio.setHoverBlocked(false);
           return;
         }
         this.scheduleQuestionTimer(160, () => runStep(idx + 1));
       });
+      this.questionTimers.push(fallbackTimer);
     };
 
     runStep(0);
@@ -669,9 +653,15 @@ export class ArithScene extends Phaser.Scene {
           ? praiseList[Math.floor(Math.random() * praiseList.length)]
           : 'praise.common.1';
 
-      audio.playSequence([this.getAnswerAudioKey(q), praiseKey], () => {
-        this.scheduleQuestionTimer(350, () => this.advanceToNextQuestion());
-      });
+      const fallbackTimer = playSequenceWithFallback(
+        this,
+        audio,
+        [this.getAnswerAudioKey(q), praiseKey],
+        () => {
+          this.scheduleQuestionTimer(350, () => this.advanceToNextQuestion());
+        },
+      );
+      this.questionTimers.push(fallbackTimer);
       return;
     }
 
@@ -838,7 +828,6 @@ export class ArithScene extends Phaser.Scene {
   private cleanupTimersAndAudio(): void {
     this.questionToken += 1;
     this.clearQuestionTimers();
-    this.load.off(Phaser.Loader.Events.COMPLETE);
     AudioManager.get(this).stopVoice();
   }
 }

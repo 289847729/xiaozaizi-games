@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { FONT_NUMBER } from '../../config';
-import { AudioManager } from '../../core/AudioManager';
+import {
+  AudioManager,
+  playVoiceWithFallback,
+  speakNumberWithFallback,
+} from '../../core/AudioManager';
 import type { ItemGroup } from './ItemGroup';
 import type { TenFrame } from './TenFrame';
 
@@ -97,7 +101,7 @@ export class CountingDemo {
       }
       const order = a + idx + 1;
       secondGroup.showStepCount(idx, order);
-      audio.speakNumber(order, () => {
+      speakNumberWithFallback(scene, audio, order, () => {
         if (isCancelled() || !scene.scene.isActive()) {
           audio.setHoverBlocked(false);
           return;
@@ -106,7 +110,7 @@ export class CountingDemo {
       });
     };
 
-    audio.speakNumber(a, () => {
+    speakNumberWithFallback(scene, audio, a, () => {
       if (isCancelled() || !scene.scene.isActive()) {
         audio.setHoverBlocked(false);
         return;
@@ -148,7 +152,7 @@ export class CountingDemo {
       item.badgeText.setText(String(order)).setVisible(true);
       group.bounceItem(item, 24, 1.1, 130);
 
-      audio.speakNumber(order, () => {
+      speakNumberWithFallback(scene, audio, order, () => {
         if (isCancelled() || !scene.scene.isActive()) {
           audio.setHoverBlocked(false);
           return;
@@ -188,7 +192,7 @@ export class CountingDemo {
           bottomGroup.bounceItem(item, 18, 1.08, 140);
         });
       });
-      audio.playVoice(`count.tenframe.${answer}`, () => {
+      playVoiceWithFallback(scene, audio, `count.tenframe.${answer}`, () => {
         scene.time.delayedCall(220, finish);
       });
       return;
@@ -201,7 +205,7 @@ export class CountingDemo {
         return;
       }
       tenFrame.redrawBottomHighlight(0);
-      audio.playVoice(`ans.sub.${a}.${b}`, () => {
+      playVoiceWithFallback(scene, audio, `ans.sub.${a}.${b}`, () => {
         scene.time.delayedCall(220, finish);
       });
     });
