@@ -1,21 +1,24 @@
-export type GameId = 'count' | 'compare' | 'sequence';
+export type GameId = 'arith' | 'compare' | 'sequence';
 
-export interface CountQuestion {
-  game: 'count';
+export interface ArithQuestion {
+  game: 'arith';
   level: number;
+  op: 'add' | 'sub';
+  a: number;
+  b: number;
+  answer: number;
   itemId: string;
-  total: number;
-  layout: 'scatter' | 'row' | 'tenFrame';
+  visual: 'pictures' | 'tenFrame' | 'equationOnly';
+  hint: 'countOn' | 'countLeft' | 'tenFrame' | 'makeTen' | 'breakTen';
   options: number[];
 }
 
 export interface CompareQuestion {
   game: 'compare';
   level: number;
-  mode: 'quantity' | 'numeral';
   left: number;
   right: number;
-  ask: 'more' | 'less';
+  ask: 'bigger' | 'smaller';
   showDots: boolean;
 }
 
@@ -27,4 +30,4 @@ export interface SequenceQuestion {
   options: number[];
 }
 
-export type Question = CountQuestion | CompareQuestion | SequenceQuestion;
+export type Question = ArithQuestion | CompareQuestion | SequenceQuestion;

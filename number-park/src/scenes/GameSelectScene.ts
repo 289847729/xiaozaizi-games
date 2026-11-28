@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT_NUMBER, FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
+import { ENABLED_GAMES, FONT_NUMBER, FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import type { GameId } from '../games/types';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import type { ThemeConfig, ThemeId } from '../themes/types';
@@ -15,18 +15,16 @@ export interface GameCardRef {
 }
 
 const GAME_META: Array<{ id: GameId; title: string; sceneKey: string; color: number; shadow: number }> = [
-  { id: 'count', title: '数一数', sceneKey: SCENE_KEYS.COUNT, color: 0x38bdf8, shadow: 0x0284c7 },
+  { id: 'arith', title: '加减法', sceneKey: SCENE_KEYS.ARITH, color: 0x38bdf8, shadow: 0x0284c7 },
   { id: 'compare', title: '比一比', sceneKey: SCENE_KEYS.COMPARE, color: 0xfb923c, shadow: 0xea580c },
   { id: 'sequence', title: '数字接龙', sceneKey: SCENE_KEYS.SEQUENCE, color: 0x4ade80, shadow: 0x16a34a },
 ];
 
-/** 选玩法页：3 张大玩法卡（含直观图标与悬停语音）与小房子返回按钮。 */
+/** 选玩法页：仅显示 config.ts 中 ENABLED_GAMES 列出的已上线玩法卡（含直观图标与悬停语音）。 */
 export class GameSelectScene extends Phaser.Scene {
   public homeButton?: BigButton;
   public gameCards: GameCardRef[] = [];
   public lastSelectedGame?: GameId;
-
-  private toastText?: Phaser.GameObjects.Container;
 
   constructor() {
     super(SCENE_KEYS.GAME_SELECT);
@@ -48,15 +46,15 @@ export class GameSelectScene extends Phaser.Scene {
     // 顶部居中当前主题主角与名称
     this.renderThemeHeader(width / 2, 108, theme);
 
-    // 中部 3 张玩法卡（420×390，间距 70px，居中排布）
-    const cardW = 420;
-    const cardH = 390;
+    const enabledMeta = GAME_META.filter((m) => ENABLED_GAMES.includes(m.id));
+    const cardW = enabledMeta.length === 1 ? 480 : 420;
+    const cardH = enabledMeta.length === 1 ? 420 : 390;
     const gap = 70;
-    const totalW = 3 * cardW + 2 * gap;
+    const totalW = enabledMeta.length * cardW + Math.max(0, enabledMeta.length - 1) * gap;
     const startX = (width - totalW) / 2 + cardW / 2;
     const cardY = 540;
 
-    GAME_META.forEach((meta, idx) => {
+    enabledMeta.forEach((meta, idx) => {
       const x = startX + idx * (cardW + gap);
       const btn = this.createGameCard(theme, meta, x, cardY, cardW, cardH);
       this.gameCards.push({ gameId: meta.id, button: btn });
@@ -78,13 +76,10 @@ export class GameSelectScene extends Phaser.Scene {
     });
 
     const house = this.add.graphics();
-    // 屋顶
     house.fillStyle(0xff7043, 1);
     house.fillTriangle(0, -44, -44, -4, 44, -4);
-    // 墙体
     house.fillStyle(0xffe082, 1);
     house.fillRoundedRect(-30, -6, 60, 46, 8);
-    // 门
     house.fillStyle(0x8d6e63, 1);
     house.fillRoundedRect(-12, 12, 24, 28, 6);
     btn.add(house);
@@ -141,8 +136,8 @@ export class GameSelectScene extends Phaser.Scene {
       onClick: () => this.launchGame(meta, theme.id),
     });
 
-    if (meta.id === 'count') {
-      this.drawCountIcon(btn, theme);
+    if (meta.id === 'arith') {
+      this.drawArithIcon(btn, theme);
     } else if (meta.id === 'compare') {
       this.drawCompareIcon(btn);
     } else {
@@ -151,12 +146,12 @@ export class GameSelectScene extends Phaser.Scene {
 
     const labelPill = this.add.graphics();
     labelPill.fillStyle(meta.color, 1);
-    labelPill.fillRoundedRect(-140, 96, 280, 64, 32);
+    labelPill.fillRoundedRect(-150, 104, 300, 68, 34);
 
     const title = this.add
-      .text(0, 128, meta.title, {
+      .text(0, 138, meta.title, {
         fontFamily: FONT_UI,
-        fontSize: '40px',
+        fontSize: '42px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -166,49 +161,43 @@ export class GameSelectScene extends Phaser.Scene {
     return btn;
   }
 
-  private drawCountIcon(container: BigButton, theme: ThemeConfig): void {
-    const items = theme.items.slice(0, 3);
-    const positions = [
-      { x: -95, y: -42 },
-      { x: 0, y: -62 },
-      { x: 95, y: -42 },
-    ];
-    positions.forEach((p, idx) => {
-      const item = items[idx % items.length];
-      const sp = this.add.image(p.x, p.y, `${theme.id}-item-${item.id}`).setDisplaySize(90, 90);
-      const badgeBg = this.add.circle(p.x + 28, p.y - 36, 18, 0xff9f1c);
-      const badgeNum = this.add
-        .text(p.x + 28, p.y - 36, String(idx + 1), {
-          fontFamily: FONT_NUMBER,
-          fontSize: '24px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0.5);
-      container.add([sp, badgeBg, badgeNum]);
-    });
+  /** §3：加减法图标用“2 + 3”配两组小物件。 */
+  private drawArithIcon(container: BigButton, theme: ThemeConfig): void {
+    const itemA = theme.items[0];
+    const itemB = theme.items[1 % theme.items.length];
 
-    // 卡通小手掌+竖起食指，表示“点一点数一数”
-    const hand = this.add.graphics();
-    hand.fillStyle(0xffe0b2, 1);
-    hand.lineStyle(4, 0xd97706, 0.9);
-    // 手腕与手掌
-    hand.fillRoundedRect(-18, 28, 36, 30, 12);
-    hand.strokeRoundedRect(-18, 28, 36, 30, 12);
-    // 竖起指着上面动物的食指
-    hand.fillRoundedRect(-14, -4, 16, 40, 8);
-    hand.strokeRoundedRect(-14, -4, 16, 40, 8);
-    // 弯曲的其余手指
-    hand.fillRoundedRect(2, 14, 14, 20, 7);
-    hand.strokeRoundedRect(2, 14, 14, 20, 7);
-    hand.fillRoundedRect(14, 18, 12, 16, 6);
-    hand.strokeRoundedRect(14, 18, 12, 16, 6);
-    container.add(hand);
+    const eq = this.add
+      .text(0, -104, '2 + 3', {
+        fontFamily: FONT_NUMBER,
+        fontSize: '76px',
+        fontStyle: 'bold',
+        color: '#1e3a5f',
+      })
+      .setOrigin(0.5);
+
+    // 左边 2 个物件
+    const left1 = this.add.image(-132, 4, `${theme.id}-item-${itemA.id}`).setDisplaySize(76, 76);
+    const left2 = this.add.image(-64, 4, `${theme.id}-item-${itemA.id}`).setDisplaySize(76, 76);
+
+    const plus = this.add
+      .text(-4, 2, '+', {
+        fontFamily: FONT_UI,
+        fontSize: '56px',
+        fontStyle: 'bold',
+        color: '#fb923c',
+      })
+      .setOrigin(0.5);
+
+    // 右边 3 个物件
+    const right1 = this.add.image(62, -16, `${theme.id}-item-${itemB.id}`).setDisplaySize(68, 68);
+    const right2 = this.add.image(132, -16, `${theme.id}-item-${itemB.id}`).setDisplaySize(68, 68);
+    const right3 = this.add.image(97, 42, `${theme.id}-item-${itemB.id}`).setDisplaySize(68, 68);
+
+    container.add([eq, left1, left2, plus, right1, right2, right3]);
   }
 
   private drawCompareIcon(container: BigButton): void {
     const g = this.add.graphics();
-    // 天平底座与横梁
     g.fillStyle(0x64748b, 1);
     g.fillRoundedRect(-28, 34, 56, 22, 8);
     g.fillRoundedRect(-8, -56, 16, 94, 8);
@@ -218,7 +207,6 @@ export class GameSelectScene extends Phaser.Scene {
     g.lineTo(110, -56);
     g.strokePath();
 
-    // 左托盘（多：3 个球）
     g.fillStyle(0xfb923c, 1);
     g.fillRoundedRect(-146, 6, 86, 18, 9);
     g.fillStyle(0xef4444, 1);
@@ -226,7 +214,6 @@ export class GameSelectScene extends Phaser.Scene {
     g.fillCircle(-98, -14, 15);
     g.fillCircle(-111, -38, 15);
 
-    // 右托盘（少：1 个球）
     g.fillStyle(0x38bdf8, 1);
     g.fillRoundedRect(60, -24, 86, 18, 9);
     g.fillStyle(0x2563eb, 1);
@@ -257,38 +244,6 @@ export class GameSelectScene extends Phaser.Scene {
     const registered = this.scene.manager.keys[meta.sceneKey];
     if (registered) {
       this.scene.start(meta.sceneKey, { themeId });
-      return;
     }
-
-    this.showFriendlyNotice(`${meta.title} 玩法将在下一阶段开放`);
-  }
-
-  private showFriendlyNotice(message: string): void {
-    this.toastText?.destroy();
-    const { width } = this.scale;
-    const container = this.add.container(width / 2, 215).setDepth(300);
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x1e293b, 0.88);
-    bg.fillRoundedRect(-280, -34, 560, 68, 34);
-
-    const txt = this.add
-      .text(0, 0, message, {
-        fontFamily: FONT_UI,
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    container.add([bg, txt]);
-    this.toastText = container;
-
-    this.time.delayedCall(1800, () => {
-      if (this.toastText === container) {
-        container.destroy();
-        this.toastText = undefined;
-      }
-    });
   }
 }

@@ -1,0 +1,78 @@
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { enumerateArithPairs } from '../src/games/arith/generator';
+import { animalsTheme } from '../src/themes/animals';
+import rawManifest from '../tools/audio-manifest.json';
+
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const AUDIO_COMMON_DIR = join(PROJECT_ROOT, 'public', 'audio', 'common');
+
+function assertAudioExists(manifest: Record<string, string>, key: string) {
+  expect(manifest[key], `manifest missing key: ${key}`).toBeTruthy();
+  const mp3Path = join(AUDIO_COMMON_DIR, `${key}.mp3`);
+  expect(existsSync(mp3Path), `mp3 missing: ${mp3Path}`).toBe(true);
+  expect(statSync(mp3Path).size).toBeGreaterThan(200);
+}
+
+describe('AudioCompleteness (M3)', () => {
+  it('L1~L7 全部算式、答案、十格框、数字、符号介绍与小动物动作语音均在清单且 mp3 存在', () => {
+    const manifest = rawManifest as Record<string, string>;
+
+    assertAudioExists(manifest, 'nav.game.arith');
+    assertAudioExists(manifest, 'sym.plus');
+    assertAudioExists(manifest, 'sym.minus');
+    assertAudioExists(manifest, 'sym.equal');
+    assertAudioExists(manifest, 'fb.retry');
+    assertAudioExists(manifest, 'fb.demo');
+    assertAudioExists(manifest, 'fb.levelup');
+
+    for (let n = 1; n <= 20; n++) {
+      assertAudioExists(manifest, `num.${n}`);
+    }
+    for (let n = 11; n <= 19; n++) {
+      assertAudioExists(manifest, `count.tenframe.${n}`);
+    }
+    for (const item of animalsTheme.items) {
+      assertAudioExists(manifest, `act.add.${item.id}`);
+      assertAudioExists(manifest, `act.sub.${item.id}`);
+      expect(manifest[`act.add.${item.id}`]).not.toMatch(/[0-9一二三四五六七八九十两]/);
+      expect(manifest[`act.sub.${item.id}`]).not.toMatch(/[0-9一二三四五六七八九十两]/);
+    }
+
+    const checkedPairs = new Set<string>();
+    for (let level = 1; level <= 7; level++) {
+      const { add, sub } = enumerateArithPairs(level);
+      for (const p of [...add, ...sub]) {
+        const id = `${p.op}.${p.a}.${p.b}`;
+        if (checkedPairs.has(id)) continue;
+        checkedPairs.add(id);
+
+        const eqKey = `eq.${id}`;
+        const ansKey = `ans.${id}`;
+        assertAudioExists(manifest, eqKey);
+        assertAudioExists(manifest, ansKey);
+
+        // 算式中 2 读“二”而非“两”
+        expect(manifest[eqKey]).not.toContain('两');
+        expect(manifest[ansKey]).not.toContain('两');
+      }
+    }
+  });
+
+  it('数一数专用语音已从清单和 public/audio/common/ 中删除', () => {
+    const manifest = rawManifest as Record<string, string>;
+    const keys = Object.keys(manifest);
+    expect(manifest['nav.game.count']).toBeUndefined();
+    expect(keys.some((k) => k.startsWith('q.count.'))).toBe(false);
+    expect(keys.some((k) => k.startsWith('total.'))).toBe(false);
+    expect(keys.some((k) => k.startsWith('count.prompt.'))).toBe(false);
+
+    const files = readdirSync(AUDIO_COMMON_DIR);
+    expect(files).not.toContain('nav.game.count.mp3');
+    expect(files.some((f) => f.startsWith('q.count.'))).toBe(false);
+    expect(files.some((f) => f.startsWith('total.'))).toBe(false);
+    expect(files.some((f) => f.startsWith('count.prompt.'))).toBe(false);
+  });
+});

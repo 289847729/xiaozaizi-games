@@ -103,4 +103,21 @@ describe('AudioManager', () => {
     created.get('num.2')![0].triggerComplete();
     expect(bgmInst.setVolume).toHaveBeenCalledWith(AUDIO_CONFIG.bgmVolumeNormal);
   });
+
+  it('blocks hover reads while demo/intro lock is active and restores after unlock', () => {
+    const { backend, created } = createFakeBackend(['fb.demo', 'num.5', 'num.8']);
+    const audio = new AudioManager(backend);
+
+    audio.playVoice('fb.demo');
+    audio.setHoverBlocked(true);
+    audio.speakNumber(5, undefined, { isHover: true });
+
+    expect(created.has('num.5')).toBe(false);
+    expect(audio.lastSpokenKey).toBe('fb.demo');
+
+    audio.setHoverBlocked(false);
+    audio.speakNumber(8, undefined, { isHover: true });
+    expect(created.has('num.8')).toBe(true);
+    expect(audio.lastSpokenKey).toBe('num.8');
+  });
 });

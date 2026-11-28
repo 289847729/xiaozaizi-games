@@ -123,7 +123,7 @@ export class BigButton extends Phaser.GameObjects.Container {
       const key = this.hoverAudioKey;
       this.hoverTimer = this.scene.time.delayedCall(HOVER_SPEAK_DELAY_MS, () => {
         if (!this.disabled && this.scene) {
-          AudioManager.get(this.scene).playImmediate(key);
+          AudioManager.get(this.scene).playImmediate(key, { isHover: true });
         }
       });
     }

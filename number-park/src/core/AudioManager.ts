@@ -60,6 +60,7 @@ export class AudioManager {
   private onQueueDone?: () => void;
   private playToken = 0;
   private visibilityBound = false;
+  private hoverBlocked = false;
 
   public lastSpokenKey: string | null = null;
   public readonly spokenHistory: string[] = [];
@@ -95,6 +96,14 @@ export class AudioManager {
     this.backend.unlock?.();
   }
 
+  setHoverBlocked(blocked: boolean): void {
+    this.hoverBlocked = blocked;
+  }
+
+  isHoverBlocked(): boolean {
+    return this.hoverBlocked;
+  }
+
   /** 普通语音：打断当前正在播放的语音并播放。 */
   playVoice(key: string, onComplete?: () => void): void {
     this.playSequence([key], onComplete);
@@ -102,18 +111,20 @@ export class AudioManager {
 
   /** 顺序播报多条语音；新队列会打断旧队列。 */
   playSequence(keys: string[], onComplete?: () => void): void {
-    this.stopVoice();
+    this.stopVoiceInternal();
     this.queue = [...keys];
     this.onQueueDone = onComplete;
     this.playNextInQueue(this.playToken);
   }
 
-  /** 悬停朗读与计数朗读：最高优先级，立即打断一切语音。 */
-  playImmediate(key: string): void {
+  /** 悬停朗读与计数朗读：最高优先级，立即打断一切语音；讲解期间若为悬停则不打断。 */
+  playImmediate(key: string, options?: { isHover?: boolean }): void {
+    if (options?.isHover && this.hoverBlocked) return;
     this.playSequence([key]);
   }
 
-  speakNumber(n: number, onComplete?: () => void): void {
+  speakNumber(n: number, onComplete?: () => void, options?: { isHover?: boolean }): void {
+    if (options?.isHover && this.hoverBlocked) return;
     const clamped = Math.max(0, Math.min(100, Math.floor(n)));
     this.playSequence([`num.${clamped}`], onComplete);
   }
@@ -129,6 +140,11 @@ export class AudioManager {
   }
 
   stopVoice(): void {
+    this.hoverBlocked = false;
+    this.stopVoiceInternal();
+  }
+
+  private stopVoiceInternal(): void {
     this.playToken += 1;
     this.queue = [];
     this.onQueueDone = undefined;

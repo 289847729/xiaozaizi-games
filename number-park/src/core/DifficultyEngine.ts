@@ -30,18 +30,26 @@ export class DifficultyEngine {
     return Math.min(Math.max(1, gp.level), this.getMaxLevel(game));
   }
 
-  recordAnswer(game: GameId, firstTry: boolean): DifficultyAnswerResult {
+  recordAnswer(
+    game: GameId,
+    firstTry: boolean,
+    options?: { usedHint?: boolean },
+  ): DifficultyAnswerResult {
     const maxLevel = this.getMaxLevel(game);
     const current = this.store.getGameProgress(game);
     const levelBefore = Math.min(Math.max(1, current.level), maxLevel);
 
-    this.store.recordAnswer(game, levelBefore, firstTry);
+    const countedAsFirstTry = firstTry && !options?.usedHint;
+    this.store.recordAnswer(game, levelBefore, countedAsFirstTry);
 
     const next: GameProgress = this.store.getGameProgress(game);
     next.level = levelBefore;
     let demoted = false;
 
-    if (firstTry) {
+    if (options?.usedHint) {
+      // §5.2：主动点小灯泡后答对，不算“一次就对”（streakRight 清零），也不计入 streakWrong
+      next.streakRight = 0;
+    } else if (firstTry) {
       next.streakWrong = 0;
       if (next.level < maxLevel) {
         next.streakRight = Math.min(DIFFICULTY_CONFIG.streakToLevelUp, next.streakRight + 1);

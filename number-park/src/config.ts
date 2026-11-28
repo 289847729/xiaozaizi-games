@@ -1,9 +1,12 @@
+import type { GameId } from './games/types';
+
 export const GAME_WIDTH = 1920;
 export const GAME_HEIGHT = 1080;
 
 export const QUESTIONS_PER_ROUND = 5;
 export const HOVER_SPEAK_DELAY_MS = 300;
 export const REWARD_BUTTON_DELAY_MS = 3000;
+export const SYMBOL_INTRO_MAX_COUNT = 3;
 
 /** §1.2 硬性规则：点击目标 ≥ 140×140，相邻间距 ≥ 40px */
 export const MIN_HIT_SIZE = 140;
@@ -13,12 +16,14 @@ export const PROGRESS_STORAGE_KEY = 'number-park:v1';
 export const PROGRESS_VERSION = 1;
 export const MAX_HISTORY = 500;
 
+export const ENABLED_GAMES: readonly GameId[] = ['arith'];
+
 export const DIFFICULTY_CONFIG = {
   streakToLevelUp: 4,
   streakToLevelDown: 2,
   maxLevels: {
-    count: 4,
-    compare: 5,
+    arith: 4,
+    compare: 4,
     sequence: 6,
   },
 } as const;
@@ -40,7 +45,7 @@ export const SCENE_KEYS = {
   THEME_SELECT: 'ThemeSelectScene',
   GAME_SELECT: 'GameSelectScene',
   REWARD: 'RewardScene',
-  COUNT: 'CountScene',
+  ARITH: 'ArithScene',
   COMPARE: 'CompareScene',
   SEQUENCE: 'SequenceScene',
 } as const;

@@ -125,8 +125,8 @@ export class RewardScene extends Phaser.Scene {
       fontSize: 48,
       onClick: () => {
         const target =
-          gameId === 'count'
-            ? SCENE_KEYS.COUNT
+          gameId === 'arith'
+            ? SCENE_KEYS.ARITH
             : gameId === 'compare'
               ? SCENE_KEYS.COMPARE
               : gameId === 'sequence'

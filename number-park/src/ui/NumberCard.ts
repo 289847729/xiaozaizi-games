@@ -104,7 +104,7 @@ export class NumberCard extends Phaser.GameObjects.Container {
     this.clearHoverTimer();
     this.hoverTimer = this.scene.time.delayedCall(HOVER_SPEAK_DELAY_MS, () => {
       if (this.cardState !== 'disabled' && this.scene) {
-        AudioManager.get(this.scene).speakNumber(this.value);
+        AudioManager.get(this.scene).speakNumber(this.value, undefined, { isHover: true });
       }
     });
   }

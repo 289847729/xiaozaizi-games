@@ -3,7 +3,7 @@ import { FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 
-/** 预加载场景：加载可用主题图片与通用数字/导航/音效音频，显示柔和进度条。 */
+/** 预加载场景：加载可用主题图片与通用数字/导航/符号/动作/音效音频，显示柔和进度条。 */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
     super(SCENE_KEYS.PRELOAD);
@@ -26,16 +26,34 @@ export class PreloadScene extends Phaser.Scene {
     const barHeight = 36;
     const barBg = this.add.graphics();
     barBg.fillStyle(0xffffff, 1);
-    barBg.fillRoundedRect(width / 2 - barWidth / 2 - 6, height * 0.52 - barHeight / 2 - 6, barWidth + 12, barHeight + 12, 24);
+    barBg.fillRoundedRect(
+      width / 2 - barWidth / 2 - 6,
+      height * 0.52 - barHeight / 2 - 6,
+      barWidth + 12,
+      barHeight + 12,
+      24,
+    );
     barBg.lineStyle(4, 0x90caf9, 1);
-    barBg.strokeRoundedRect(width / 2 - barWidth / 2 - 6, height * 0.52 - barHeight / 2 - 6, barWidth + 12, barHeight + 12, 24);
+    barBg.strokeRoundedRect(
+      width / 2 - barWidth / 2 - 6,
+      height * 0.52 - barHeight / 2 - 6,
+      barWidth + 12,
+      barHeight + 12,
+      24,
+    );
 
     const fill = this.add.graphics();
     this.load.on('progress', (p: number) => {
       fill.clear();
       fill.fillStyle(0xff9f1c, 1);
       const w = Math.max(24, barWidth * p);
-      fill.fillRoundedRect(width / 2 - barWidth / 2, height * 0.52 - barHeight / 2, w, barHeight, 18);
+      fill.fillRoundedRect(
+        width / 2 - barWidth / 2,
+        height * 0.52 - barHeight / 2,
+        w,
+        barHeight,
+        18,
+      );
     });
 
     const themes = this.game.registry.get(REGISTRY_KEYS.THEMES) as ThemeRegistry;
@@ -54,10 +72,8 @@ export class PreloadScene extends Phaser.Scene {
       if (theme.id === 'animals') {
         for (const item of theme.items) {
           this.load.audio(item.nameAudio, `audio/themes/${theme.id}/${item.nameAudio}.mp3`);
-          this.load.audio(`q.count.${item.id}`, `audio/common/q.count.${item.id}.mp3`);
-          for (let n = 1; n <= 20; n++) {
-            this.load.audio(`total.${item.id}.${n}`, `audio/common/total.${item.id}.${n}.mp3`);
-          }
+          this.load.audio(`act.add.${item.id}`, `audio/common/act.add.${item.id}.mp3`);
+          this.load.audio(`act.sub.${item.id}`, `audio/common/act.sub.${item.id}.mp3`);
         }
         for (const praiseKey of theme.voice.praise) {
           this.load.audio(praiseKey, `audio/common/${praiseKey}.mp3`);
@@ -74,8 +90,9 @@ export class PreloadScene extends Phaser.Scene {
     }
 
     for (const key of [
-      'count.prompt.pick',
-      'count.prompt.idle',
+      'sym.plus',
+      'sym.minus',
+      'sym.equal',
       'fb.retry',
       'fb.demo',
       'fb.levelup',
@@ -89,7 +106,7 @@ export class PreloadScene extends Phaser.Scene {
       this.load.audio(key, `audio/common/${key}.mp3`);
     }
 
-    for (const gameId of ['count', 'compare', 'sequence']) {
+    for (const gameId of ['arith', 'compare', 'sequence']) {
       this.load.audio(`nav.game.${gameId}`, `audio/common/nav.game.${gameId}.mp3`);
     }
 

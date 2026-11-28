@@ -112,7 +112,7 @@ async def synth_one(
                     if p:
                         kwargs["proxy"] = p
                     comm = edge_tts.Communicate(text, VOICE, **kwargs)
-                    await comm.save(str(raw_path))
+                    await asyncio.wait_for(comm.save(str(raw_path)), timeout=25)
                     if raw_path.exists() and raw_path.stat().st_size > 200:
                         dur = await asyncio.to_thread(trim_silence, raw_path, out_path)
                         raw_path.unlink(missing_ok=True)
@@ -168,6 +168,8 @@ async def run_batch(args: argparse.Namespace) -> int:
             key, dur = await coro
             done += 1
             cache[key] = key_to_hash[key]
+            if done % 10 == 0:
+                cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             if done % 20 == 0 or done == len(todo):
                 print(f"  [{done}/{len(todo)}] generated {key} ({dur:.2f}s)")
 

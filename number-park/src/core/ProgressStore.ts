@@ -1,4 +1,9 @@
-import { MAX_HISTORY, PROGRESS_STORAGE_KEY, PROGRESS_VERSION } from '../config';
+import {
+  MAX_HISTORY,
+  PROGRESS_STORAGE_KEY,
+  PROGRESS_VERSION,
+  SYMBOL_INTRO_MAX_COUNT,
+} from '../config';
 import type { GameId } from '../games/types';
 import type { ThemeId } from '../themes/types';
 
@@ -8,6 +13,14 @@ export interface GameProgress {
   streakWrong: number;
   totalAnswered: number;
   firstTryCorrect: number;
+}
+
+export type SymbolKey = 'plus' | 'minus' | 'equal';
+
+export interface SymbolIntroCount {
+  plus: number;
+  minus: number;
+  equal: number;
 }
 
 export interface AnswerHistoryEntry {
@@ -22,6 +35,7 @@ export interface Progress {
   games: Record<GameId, GameProgress>;
   stars: number;
   lastTheme?: ThemeId;
+  symbolIntroCount: SymbolIntroCount;
   history: AnswerHistoryEntry[];
 }
 
@@ -31,7 +45,7 @@ export interface StorageLike {
   removeItem?(key: string): void;
 }
 
-const VALID_GAMES: GameId[] = ['count', 'compare', 'sequence'];
+const VALID_GAMES: GameId[] = ['arith', 'compare', 'sequence'];
 const VALID_THEMES: ThemeId[] = ['animals', 'dinosaurs', 'vehicles', 'space', 'ultraman'];
 
 function defaultGameProgress(): GameProgress {
@@ -44,15 +58,20 @@ function defaultGameProgress(): GameProgress {
   };
 }
 
+function defaultSymbolIntroCount(): SymbolIntroCount {
+  return { plus: 0, minus: 0, equal: 0 };
+}
+
 export function createDefaultProgress(): Progress {
   return {
     version: PROGRESS_VERSION,
     games: {
-      count: defaultGameProgress(),
+      arith: defaultGameProgress(),
       compare: defaultGameProgress(),
       sequence: defaultGameProgress(),
     },
     stars: 0,
+    symbolIntroCount: defaultSymbolIntroCount(),
     history: [],
   };
 }
@@ -73,6 +92,16 @@ function isValidGameProgress(raw: unknown): raw is GameProgress {
   );
 }
 
+function parseSymbolIntroCount(raw: unknown): SymbolIntroCount {
+  if (!raw || typeof raw !== 'object') return defaultSymbolIntroCount();
+  const s = raw as Record<string, unknown>;
+  return {
+    plus: isValidNumber(s.plus, 0) ? Math.floor(s.plus) : 0,
+    minus: isValidNumber(s.minus, 0) ? Math.floor(s.minus) : 0,
+    equal: isValidNumber(s.equal, 0) ? Math.floor(s.equal) : 0,
+  };
+}
+
 function parseProgress(raw: string | null): Progress | null {
   if (!raw) return null;
   try {
@@ -84,9 +113,18 @@ function parseProgress(raw: string | null): Progress | null {
     if (!data.games || typeof data.games !== 'object') return null;
 
     const rawGames = data.games as Record<string, unknown>;
-    for (const gid of VALID_GAMES) {
-      if (!isValidGameProgress(rawGames[gid])) return null;
-    }
+    // v2 兼容：缺少的玩法补默认值，多出来的旧玩法（如 count）自动丢弃，不重置星星
+    const games: Record<GameId, GameProgress> = {
+      arith: isValidGameProgress(rawGames.arith)
+        ? { ...rawGames.arith }
+        : defaultGameProgress(),
+      compare: isValidGameProgress(rawGames.compare)
+        ? { ...rawGames.compare }
+        : defaultGameProgress(),
+      sequence: isValidGameProgress(rawGames.sequence)
+        ? { ...rawGames.sequence }
+        : defaultGameProgress(),
+    };
 
     const history = Array.isArray(data.history)
       ? data.history
@@ -107,15 +145,14 @@ function parseProgress(raw: string | null): Progress | null {
         ? (data.lastTheme as ThemeId)
         : undefined;
 
+    const symbolIntroCount = parseSymbolIntroCount(data.symbolIntroCount);
+
     return {
       version: PROGRESS_VERSION,
-      games: {
-        count: { ...(rawGames.count as GameProgress) },
-        compare: { ...(rawGames.compare as GameProgress) },
-        sequence: { ...(rawGames.sequence as GameProgress) },
-      },
-      stars: data.stars,
+      games,
+      stars: Math.floor(data.stars),
       ...(lastTheme ? { lastTheme } : {}),
+      symbolIntroCount,
       history,
     };
   } catch {
@@ -131,7 +168,7 @@ function getDefaultStorage(): StorageLike | null {
   }
 }
 
-/** 读写 localStorage 中的学习进度，损坏或版本不符时自动重置。 */
+/** 读写 localStorage 中的学习进度，损坏或版本不符时自动重置，旧版本结构兼容升级且保留星星。 */
 export class ProgressStore {
   private readonly storage: StorageLike | null;
   private readonly key: string;
@@ -157,6 +194,7 @@ export class ProgressStore {
       return this.getProgress();
     }
     this.state = parsed;
+    this.save();
     return this.getProgress();
   }
 
@@ -195,6 +233,20 @@ export class ProgressStore {
       this.save();
     }
     return this.state.stars;
+  }
+
+  getSymbolIntroCount(): SymbolIntroCount {
+    return { ...this.state.symbolIntroCount };
+  }
+
+  shouldIntroSymbol(symbol: SymbolKey): boolean {
+    return this.state.symbolIntroCount[symbol] < SYMBOL_INTRO_MAX_COUNT;
+  }
+
+  incrementSymbolIntroCount(symbol: SymbolKey): number {
+    this.state.symbolIntroCount[symbol] += 1;
+    this.save();
+    return this.state.symbolIntroCount[symbol];
   }
 
   setGameLevel(game: GameId, level: number): void {
