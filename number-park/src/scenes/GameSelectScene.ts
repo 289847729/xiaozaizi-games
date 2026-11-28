@@ -4,7 +4,6 @@ import type { GameId } from '../games/types';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import type { ThemeConfig, ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
-import { NumberCard } from '../ui/NumberCard';
 
 export interface GameSelectData {
   themeId?: ThemeId;
@@ -21,11 +20,10 @@ const GAME_META: Array<{ id: GameId; title: string; sceneKey: string; color: num
   { id: 'sequence', title: '数字接龙', sceneKey: SCENE_KEYS.SEQUENCE, color: 0x4ade80, shadow: 0x16a34a },
 ];
 
-/** 选玩法页：3 张大玩法卡（含直观图标与悬停语音）、小房子返回按钮与悬停数字卡试听条。 */
+/** 选玩法页：3 张大玩法卡（含直观图标与悬停语音）与小房子返回按钮。 */
 export class GameSelectScene extends Phaser.Scene {
   public homeButton?: BigButton;
   public gameCards: GameCardRef[] = [];
-  public demoNumberCards: NumberCard[] = [];
   public lastSelectedGame?: GameId;
 
   private toastText?: Phaser.GameObjects.Container;
@@ -36,7 +34,6 @@ export class GameSelectScene extends Phaser.Scene {
 
   create(data?: GameSelectData): void {
     this.gameCards = [];
-    this.demoNumberCards = [];
     this.lastSelectedGame = undefined;
 
     const { width, height } = this.scale;
@@ -51,22 +48,19 @@ export class GameSelectScene extends Phaser.Scene {
     // 顶部居中当前主题主角与名称
     this.renderThemeHeader(width / 2, 108, theme);
 
-    // 中部 3 张玩法卡（420×370，间距 70px）
+    // 中部 3 张玩法卡（420×390，间距 70px，居中排布）
     const cardW = 420;
-    const cardH = 370;
+    const cardH = 390;
     const gap = 70;
     const totalW = 3 * cardW + 2 * gap;
     const startX = (width - totalW) / 2 + cardW / 2;
-    const cardY = 470;
+    const cardY = 540;
 
     GAME_META.forEach((meta, idx) => {
       const x = startX + idx * (cardW + gap);
       const btn = this.createGameCard(theme, meta, x, cardY, cardW, cardH);
       this.gameCards.push({ gameId: meta.id, button: btn });
     });
-
-    // 底部悬停读数字演示卡（1~5，160×160，间距 48px，≥96px 数字字体）
-    this.renderNumberPreviewStrip(theme, width / 2, 865);
   }
 
   private createHomeButton(x: number, y: number): BigButton {
@@ -256,41 +250,6 @@ export class GameSelectScene extends Phaser.Scene {
         .setOrigin(0.5);
       container.add([stone, txt]);
     });
-  }
-
-  private renderNumberPreviewStrip(theme: ThemeConfig, cx: number, cy: number): void {
-    const primary = Phaser.Display.Color.HexStringToColor(theme.palette.primary).color;
-    this.add
-      .text(cx, cy - 115, '悬停数字卡听读音', {
-        fontFamily: FONT_UI,
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#334155',
-      })
-      .setOrigin(0.5);
-
-    const cardSize = 160;
-    const gap = 48;
-    const totalW = 5 * cardSize + 4 * gap;
-    const startX = cx - totalW / 2 + cardSize / 2;
-
-    for (let n = 1; n <= 5; n++) {
-      const card = new NumberCard(this, {
-        x: startX + (n - 1) * (cardSize + gap),
-        y: cy,
-        value: n,
-        width: cardSize,
-        height: cardSize,
-        accentColor: primary,
-        onSelect: () => {
-          card.setState('selected');
-          this.time.delayedCall(350, () => {
-            if (card.scene) card.setState('normal');
-          });
-        },
-      });
-      this.demoNumberCards.push(card);
-    }
   }
 
   private launchGame(meta: (typeof GAME_META)[number], themeId: ThemeId): void {

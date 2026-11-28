@@ -24,7 +24,7 @@ export class StartScene extends Phaser.Scene {
       { x: 260, y: 260, n: '1', col: 0xffb703 },
       { x: 1660, y: 270, n: '2', col: 0x4cc9f0 },
       { x: 310, y: 780, n: '3', col: 0x80ed99 },
-      { x: 1610, y: 770, n: '5', col: 0xff8fab },
+      { x: 1610, y: 770, n: '4', col: 0xff8fab },
     ];
     for (const b of badges) {
       const bubble = this.add.container(b.x, b.y);

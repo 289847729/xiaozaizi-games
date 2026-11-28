@@ -50,10 +50,43 @@ export class PreloadScene extends Phaser.Scene {
         this.load.image(`${theme.id}-item-${item.id}`, item.image);
       }
       this.load.audio(`nav.theme.${theme.id}`, `audio/common/nav.theme.${theme.id}.mp3`);
+
+      if (theme.id === 'animals') {
+        for (const item of theme.items) {
+          this.load.audio(item.nameAudio, `audio/themes/${theme.id}/${item.nameAudio}.mp3`);
+          this.load.audio(`q.count.${item.id}`, `audio/common/q.count.${item.id}.mp3`);
+          for (let n = 1; n <= 20; n++) {
+            this.load.audio(`total.${item.id}.${n}`, `audio/common/total.${item.id}.${n}.mp3`);
+          }
+        }
+        for (const praiseKey of theme.voice.praise) {
+          this.load.audio(praiseKey, `audio/common/${praiseKey}.mp3`);
+        }
+      }
     }
 
     for (let i = 0; i <= 100; i++) {
       this.load.audio(`num.${i}`, `audio/common/num.${i}.mp3`);
+    }
+
+    for (let n = 11; n <= 20; n++) {
+      this.load.audio(`count.tenframe.${n}`, `audio/common/count.tenframe.${n}.mp3`);
+    }
+
+    for (const key of [
+      'count.prompt.pick',
+      'count.prompt.idle',
+      'fb.retry',
+      'fb.demo',
+      'fb.levelup',
+      'praise.common.1',
+      'praise.common.2',
+      'praise.common.3',
+      'praise.common.4',
+      'praise.common.5',
+      'praise.common.6',
+    ]) {
+      this.load.audio(key, `audio/common/${key}.mp3`);
     }
 
     for (const gameId of ['count', 'compare', 'sequence']) {

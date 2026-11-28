@@ -113,9 +113,9 @@ export class AudioManager {
     this.playSequence([key]);
   }
 
-  speakNumber(n: number): void {
+  speakNumber(n: number, onComplete?: () => void): void {
     const clamped = Math.max(0, Math.min(100, Math.floor(n)));
-    this.playImmediate(`num.${clamped}`);
+    this.playSequence([`num.${clamped}`], onComplete);
   }
 
   speakNav(key: string): void {

@@ -1,10 +1,18 @@
-// Smoke scenario: StartScene -> ThemeSelectScene -> GameSelectScene (+ hover audio & RewardScene check)
+// Smoke scenario: M1 review fixes + CountScene (L1 row, hover speak, fast click >=4/s, 2nd wrong demo, L3 scatter, L4 tenFrame, full 5-question round -> RewardScene)
 export default [
   {
     name: 'reaches StartScene',
     action: 'waitFor',
     expression: `game.scene.isActive('StartScene')`,
     timeout: 10000,
+  },
+  {
+    name: 'StartScene decorative numbers are 1,2,3,4 (no 5)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('StartScene'); const texts = []; for (const c of s.children.list) { if (c.list) { for (const ch of c.list) { if (ch.type === 'Text' && /^\\d+$/.test(ch.text)) texts.push(ch.text); } } } return texts.sort().join(','); })()`,
+      equals: '1,2,3,4',
+    },
   },
   { name: 'start', action: 'screenshot' },
   {
@@ -52,12 +60,20 @@ export default [
     expression: `game.scene.isActive('GameSelectScene')`,
     timeout: 5000,
   },
+  {
+    name: 'GameSelectScene has no demo number cards strip',
+    action: 'expect',
+    expect: {
+      expression: `scene('GameSelectScene').demoNumberCards === undefined`,
+      equals: true,
+    },
+  },
   { name: 'game-select', action: 'screenshot' },
   {
     name: 'hover first game card (count)',
     action: 'move',
     x: 313,
-    y: 313,
+    y: 360,
   },
   { name: 'wait hover delay for game name', action: 'wait', ms: 450 },
   {
@@ -69,43 +85,261 @@ export default [
     },
   },
   {
-    name: 'hover number card 1',
-    action: 'move',
-    x: 363,
-    y: 577,
+    name: 'click count game card',
+    action: 'click',
+    x: 313,
+    y: 360,
   },
-  { name: 'wait hover delay for number 1', action: 'wait', ms: 450 },
   {
-    name: 'hovering number card speaks num.1',
+    name: 'enters CountScene',
+    action: 'waitFor',
+    expression: `game.scene.isActive('CountScene')`,
+    timeout: 5000,
+  },
+  {
+    name: 'load deterministic L1 row question (5 rabbits, options [4,5,6])',
+    action: 'scene',
+    key: 'CountScene',
+    data: {
+      themeId: 'animals',
+      forceLevel: 1,
+      forceQuestion: {
+        game: 'count',
+        level: 1,
+        itemId: 'rabbit',
+        total: 5,
+        layout: 'row',
+        options: [4, 5, 6],
+      },
+    },
+    settle: 400,
+  },
+  {
+    name: 'L1 row question is active with 5 items',
+    action: 'expect',
+    expect: {
+      expression: `scene('CountScene').items.length`,
+      equals: 5,
+    },
+  },
+  { name: 'l1-row', action: 'screenshot' },
+  {
+    name: 'hover first number card (4) in CountScene',
+    action: 'move',
+    x: 433,
+    y: 593,
+  },
+  { name: 'wait hover delay for number 4', action: 'wait', ms: 450 },
+  {
+    name: 'hovering number card in CountScene speaks num.4',
     action: 'expect',
     expect: {
       expression: `game.registry.get('audioManager').lastSpokenKey`,
-      equals: 'num.1',
+      equals: 'num.4',
     },
   },
   {
-    name: 'click home button back to ThemeSelectScene',
+    name: 'record fast click baseline',
+    action: 'eval',
+    code: `window.__fastStart = performance.now(); window.__spokenStart = game.registry.get('audioManager').spokenHistory.length;`,
+  },
+  { name: 'fast click item 1', action: 'click', x: 325, y: 303 },
+  { name: 'gap 1', action: 'wait', ms: 40 },
+  { name: 'fast click item 2', action: 'click', x: 483, y: 303 },
+  { name: 'gap 2', action: 'wait', ms: 40 },
+  { name: 'fast click item 3', action: 'click', x: 640, y: 303 },
+  { name: 'gap 3', action: 'wait', ms: 40 },
+  { name: 'fast click item 4', action: 'click', x: 797, y: 303 },
+  { name: 'gap 4', action: 'wait', ms: 40 },
+  { name: 'fast click item 5', action: 'click', x: 955, y: 303 },
+  {
+    name: 'record fast click metrics',
+    action: 'eval',
+    code: `window.__fastElapsed = performance.now() - window.__fastStart; window.__fastRate = 5000 / window.__fastElapsed; window.__fastKeys = game.registry.get('audioManager').spokenHistory.slice(window.__spokenStart, window.__spokenStart + 5);`,
+  },
+  {
+    name: 'fast click rate >= 4 clicks/sec',
+    action: 'expect',
+    expect: {
+      expression: `window.__fastRate`,
+      atLeast: 4,
+    },
+  },
+  {
+    name: 'fast click counted all 5 items without drop',
+    action: 'expect',
+    expect: {
+      expression: `scene('CountScene').countedCount`,
+      equals: 5,
+    },
+  },
+  {
+    name: 'fast click spoken keys match 1..5 in exact order',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(window.__fastKeys)`,
+      equals: JSON.stringify(['num.1', 'num.2', 'num.3', 'num.4', 'num.5']),
+    },
+  },
+  {
+    name: 're-clicking item 1 does not double count',
     action: 'click',
-    x: 83,
-    y: 72,
+    x: 325,
+    y: 303,
+  },
+  { name: 'wait after re-click', action: 'wait', ms: 100 },
+  {
+    name: 'countedCount remains 5 after re-click',
+    action: 'expect',
+    expect: {
+      expression: `scene('CountScene').countedCount`,
+      equals: 5,
+    },
   },
   {
-    name: 'returned to ThemeSelectScene',
+    name: '1st wrong answer: click card 4',
+    action: 'click',
+    x: 433,
+    y: 593,
+  },
+  { name: 'wait 1st wrong feedback', action: 'wait', ms: 200 },
+  {
+    name: 'wrongCount is 1 and plays fb.retry',
+    action: 'expect',
+    expect: {
+      expression: `scene('CountScene').wrongCount === 1 && game.registry.get('audioManager').lastSpokenKey === 'fb.retry'`,
+      equals: true,
+    },
+  },
+  {
+    name: '2nd wrong answer: click card 6 to trigger demo',
+    action: 'click',
+    x: 847,
+    y: 593,
+  },
+  {
+    name: 'demo completes and glows correct card',
     action: 'waitFor',
-    expression: `game.scene.isActive('ThemeSelectScene')`,
-    timeout: 5000,
+    expression: `scene('CountScene').demoState === 'done'`,
+    timeout: 12000,
   },
   {
-    name: 'enter RewardScene directly for smoke verification',
+    name: 'all items numbered 1..5 after demo',
+    action: 'expect',
+    expect: {
+      expression: `scene('CountScene').items.map((it) => it.order).join(',')`,
+      equals: '1,2,3,4,5',
+    },
+  },
+  { name: 'wrong-twice-demo', action: 'screenshot' },
+  {
+    name: 'click glowing correct card 5',
+    action: 'click',
+    x: 640,
+    y: 593,
+  },
+  {
+    name: 'advances to question 2 after correct click',
+    action: 'waitFor',
+    expression: `scene('CountScene').questionIndex === 1`,
+    timeout: 8000,
+  },
+  {
+    name: 'load L3 scatter question (7 ducks)',
     action: 'scene',
-    key: 'RewardScene',
-    data: { themeId: 'animals', gameId: 'count', starsEarned: 5 },
-    settle: 600,
+    key: 'CountScene',
+    data: {
+      themeId: 'animals',
+      forceLevel: 3,
+      forceQuestion: {
+        game: 'count',
+        level: 3,
+        itemId: 'duck',
+        total: 7,
+        layout: 'scatter',
+        options: [6, 7, 8],
+      },
+    },
+    settle: 400,
   },
   {
-    name: 'RewardScene is active',
+    name: 'L3 scatter items are non-overlapping with >= 40px edge gap',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const items = scene('CountScene').items; if (items.length !== 7) return false; for (let i = 0; i < items.length; i++) { for (let j = i + 1; j < items.length; j++) { const d = Math.hypot(items[i].x - items[j].x, items[i].y - items[j].y); if (d - (items[i].hitSize + items[j].hitSize) / 2 < 40) return false; } } return true; })()`,
+      equals: true,
+    },
+  },
+  { name: 'l3-scatter', action: 'screenshot' },
+  {
+    name: 'load L4 tenFrame question (14 chicks)',
+    action: 'scene',
+    key: 'CountScene',
+    data: {
+      themeId: 'animals',
+      forceLevel: 4,
+      forceQuestion: {
+        game: 'count',
+        level: 4,
+        itemId: 'chick',
+        total: 14,
+        layout: 'tenFrame',
+        options: [13, 14, 15],
+      },
+    },
+    settle: 400,
+  },
+  {
+    name: 'L4 tenFrame has 14 items (10 top + 4 bottom)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const items = scene('CountScene').items; return items.length === 14 && items.slice(0, 10).every((i) => i.y === 350) && items.slice(10).every((i) => i.y === 555); })()`,
+      equals: true,
+    },
+  },
+  { name: 'l4-ten-frame', action: 'screenshot' },
+  {
+    name: 'reset progress before full 5-question round test',
+    action: 'eval',
+    code: `game.registry.get('progressStore').reset(); window.__roundDoneCount = 0;`,
+  },
+  {
+    name: 'start normal 5-question CountScene round',
+    action: 'scene',
+    key: 'CountScene',
+    data: { themeId: 'animals' },
+    settle: 400,
+  },
+  {
+    name: 'complete 5 questions in a round',
+    action: 'repeat',
+    times: 5,
+    steps: [
+      {
+        name: 'wait for current question ready',
+        action: 'waitFor',
+        expression: `game.scene.isActive('CountScene') && scene('CountScene').questionIndex === window.__roundDoneCount && scene('CountScene').optionCards.length === 3`,
+        timeout: 8000,
+      },
+      {
+        name: 'select correct option card',
+        action: 'eval',
+        code: `const s = scene('CountScene'); const target = s.optionCards.find((c) => c.value === s.currentQuestion.total); window.__roundDoneCount += 1; target.emit('pointerdown'); target.emit('pointerup');`,
+      },
+    ],
+  },
+  {
+    name: 'enters RewardScene after 5 questions',
     action: 'waitFor',
     expression: `game.scene.isActive('RewardScene')`,
-    timeout: 5000,
+    timeout: 12000,
+  },
+  {
+    name: 'ProgressStore recorded 5 answered questions and >= 5 stars',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const st = game.registry.get('progressStore'); return st.getGameProgress('count').totalAnswered >= 5 && st.getStars() >= 5; })()`,
+      equals: true,
+    },
   },
 ];

@@ -32,6 +32,7 @@ export class RewardScene extends Phaser.Scene {
     const starsEarned = Math.min(QUESTIONS_PER_ROUND, Math.max(1, data?.starsEarned ?? QUESTIONS_PER_ROUND));
 
     store.addStars(starsEarned);
+    AudioManager.get(this).playVoice('praise.common.1');
 
     this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height);
 

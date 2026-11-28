@@ -7,6 +7,7 @@ import { StartScene } from './scenes/StartScene';
 import { ThemeSelectScene } from './scenes/ThemeSelectScene';
 import { GameSelectScene } from './scenes/GameSelectScene';
 import { RewardScene } from './scenes/RewardScene';
+import { CountScene } from './games/count/CountScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -25,6 +26,7 @@ const config: Phaser.Types.Core.GameConfig = {
     StartScene,
     ThemeSelectScene,
     GameSelectScene,
+    CountScene,
     RewardScene,
   ],
 };
