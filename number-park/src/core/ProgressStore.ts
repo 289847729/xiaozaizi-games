@@ -37,6 +37,8 @@ export interface Progress {
   lastTheme?: ThemeId;
   symbolIntroCount: SymbolIntroCount;
   history: AnswerHistoryEntry[];
+  /** §5.1 家长设置；旧数据缺失时补默认值 { bgm: true }。 */
+  settings: { bgm: boolean };
 }
 
 export interface StorageLike {
@@ -73,7 +75,14 @@ export function createDefaultProgress(): Progress {
     stars: 0,
     symbolIntroCount: defaultSymbolIntroCount(),
     history: [],
+    settings: { bgm: true },
   };
+}
+
+function parseSettings(raw: unknown): { bgm: boolean } {
+  if (!raw || typeof raw !== 'object') return { bgm: true };
+  const s = raw as Record<string, unknown>;
+  return { bgm: typeof s.bgm === 'boolean' ? s.bgm : true };
 }
 
 function isValidNumber(v: unknown, min = 0): v is number {
@@ -146,6 +155,7 @@ function parseProgress(raw: string | null): Progress | null {
         : undefined;
 
     const symbolIntroCount = parseSymbolIntroCount(data.symbolIntroCount);
+    const settings = parseSettings(data.settings);
 
     return {
       version: PROGRESS_VERSION,
@@ -154,6 +164,7 @@ function parseProgress(raw: string | null): Progress | null {
       ...(lastTheme ? { lastTheme } : {}),
       symbolIntroCount,
       history,
+      settings,
     };
   } catch {
     return null;
@@ -251,6 +262,26 @@ export class ProgressStore {
 
   setGameLevel(game: GameId, level: number): void {
     this.state.games[game].level = Math.max(1, Math.floor(level));
+    this.save();
+  }
+
+  /** §7 家长页手动调整级别：设置新级别并把升降级计数清零，下一局按新级别出题。 */
+  setLevelManual(game: GameId, level: number): void {
+    this.state.games[game] = {
+      ...this.state.games[game],
+      level: Math.max(1, Math.floor(level)),
+      streakRight: 0,
+      streakWrong: 0,
+    };
+    this.save();
+  }
+
+  getSettings(): { bgm: boolean } {
+    return { ...this.state.settings };
+  }
+
+  setBgmEnabled(enabled: boolean): void {
+    this.state.settings.bgm = enabled;
     this.save();
   }
 

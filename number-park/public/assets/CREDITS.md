@@ -29,6 +29,19 @@
     - `sfx.star.mp3` ← `maximize_006.ogg`
 - **中文旁白与数字语音**（`num.0.mp3` ~ `num.100.mp3`、`nav.*.mp3`）：
   - 通过 `tools/gen_audio.py` 调用 Microsoft Edge TTS（音色 `zh-CN-YunxiaNeural`，语速 `-10%`）于本地合成，并用 `ffmpeg` 裁除首尾静音。
+- **背景音乐**（`bgm-menu.mp3`，菜单类页面循环播放，所有主题共用）：
+  - 曲目：*Carefree*
+  - 作者：Kevin MacLeod（incompetech.com）
+  - 来源：https://incompetech.com/music/royalty-free/Carefree
+  - 授权：**Creative Commons BY 4.0**（https://creativecommons.org/licenses/by/4.0/）
+  - 署名要求：已在本文档及 README 中注明作者与来源；游戏仅本地使用、不公开分发。
+  - 文件未经修改（原始 mp3，3:25，256 kbps）。
+- **奖励页庆祝小曲**（`music-celebrate.ogg`，每局结束播放一次，3.8 秒）：
+  - 曲目：*Win Jingle*（fretless 版）
+  - 作者：Fupi
+  - 来源：https://opengameart.org/content/win-jingle
+  - 授权：**CC0 1.0 Universal (Public Domain)**
+  - 文件未经修改。
 
 ## 3. 字体（`public/assets/fonts/`）
 

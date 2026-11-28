@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
+import { FONT_UI, MUSIC_CONFIG, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 
@@ -128,6 +128,10 @@ export class PreloadScene extends Phaser.Scene {
     this.load.audio('sfx.click', 'audio/common/sfx.click.mp3');
     this.load.audio('sfx.correct', 'audio/common/sfx.correct.mp3');
     this.load.audio('sfx.star', 'audio/common/sfx.star.mp3');
+
+    // §6.4：背景音乐（菜单循环）与庆祝小曲（奖励页一次性）
+    this.load.audio(MUSIC_CONFIG.menuBgmKey, MUSIC_CONFIG.menuBgmFile);
+    this.load.audio(MUSIC_CONFIG.celebrateKey, MUSIC_CONFIG.celebrateFile);
   }
 
   create(): void {

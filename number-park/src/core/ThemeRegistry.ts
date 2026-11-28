@@ -1,3 +1,4 @@
+import { ENABLED_THEMES } from '../config';
 import { ALL_THEMES } from '../themes';
 import type { ThemeConfig, ThemeId } from '../themes/types';
 
@@ -28,7 +29,7 @@ const DEFAULT_PRIVATE_PROBE: PrivateProbeData =
         itemsMap: {},
       };
 
-/** 校验并注册可用主题；私有主题缺少任意文件时自动隐藏并在控制台提示。 */
+/** 校验并注册可用主题；未启用（§M3.2 ENABLED_THEMES）或私有素材缺失时自动隐藏。 */
 export class ThemeRegistry {
   private readonly allThemes: ThemeConfig[];
   private readonly availableThemes: ThemeConfig[] = [];
@@ -38,10 +39,18 @@ export class ThemeRegistry {
     themes: ThemeConfig[] = ALL_THEMES,
     privateProbe: PrivateProbeData = DEFAULT_PRIVATE_PROBE,
     logger: Pick<Console, 'info' | 'warn'> = console,
+    enabledIds: readonly ThemeId[] = ENABLED_THEMES,
   ) {
     this.allThemes = themes.map((t) => structuredClone(t));
+    const enabled = new Set<ThemeId>(enabledIds);
 
     for (const theme of this.allThemes) {
+      if (!enabled.has(theme.id)) {
+        logger.info(
+          `[ThemeRegistry] 主题 "${theme.name}" (${theme.id}) 素材未完成，已隐藏（不在 ENABLED_THEMES 中）`,
+        );
+        continue;
+      }
       if (!this.validateBasic(theme, logger)) continue;
 
       if (theme.private) {

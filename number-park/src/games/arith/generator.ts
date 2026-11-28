@@ -34,12 +34,18 @@ const LEVEL_META: Record<
   { visual: ArithQuestion['visual']; hint: ArithQuestion['hint'] }
 > = {
   1: { visual: 'pictures', hint: 'countOn' },
-  2: { visual: 'pictures', hint: 'countOn' },
-  3: { visual: 'pictures', hint: 'countLeft' },
+  2: { visual: 'pictures', hint: 'countLeft' },
+  3: { visual: 'pictures', hint: 'countOn' }, // L3 混合：hint 按运算符取值，见 generateArithQuestion
   4: { visual: 'tenFrame', hint: 'tenFrame' },
   5: { visual: 'equationOnly', hint: 'tenFrame' },
   6: { visual: 'equationOnly', hint: 'makeTen' },
   7: { visual: 'equationOnly', hint: 'breakTen' },
+};
+
+/** L3 加减混合：加法用接着数，减法用数剩下的。 */
+const MIXED_HINT: Record<ArithPair['op'], ArithQuestion['hint']> = {
+  add: 'countOn',
+  sub: 'countLeft',
 };
 
 /** 枚举指定级别（L1~L7）允许出现的全部算式组合。 */
@@ -58,12 +64,20 @@ export function enumerateArithPairs(level: number): {
       }
     }
   } else if (lvl === 2) {
+    // v2.1：5 以内减法，2 ≤ a ≤ 5，1 ≤ b < a
+    for (let a = 2; a <= 5; a++) {
+      for (let b = 1; b < a; b++) {
+        sub.push({ op: 'sub', a, b, answer: a - b });
+      }
+    }
+  } else if (lvl === 3) {
+    // v2.1：10 以内加减混合，各占一半
+    // 加：a, b ≥ 1，a + b ≤ 10；减：2 ≤ a ≤ 10，1 ≤ b < a
     for (let a = 1; a <= 9; a++) {
       for (let b = 1; a + b <= 10; b++) {
         add.push({ op: 'add', a, b, answer: a + b });
       }
     }
-  } else if (lvl === 3) {
     for (let a = 2; a <= 10; a++) {
       for (let b = 1; b < a; b++) {
         sub.push({ op: 'sub', a, b, answer: a - b });
@@ -156,7 +170,7 @@ export function generateArithQuestion(
     answer: chosen.answer,
     itemId,
     visual: meta.visual,
-    hint: meta.hint,
+    hint: clampedLevel === 3 ? MIXED_HINT[chosen.op] : meta.hint,
     options,
   };
 }

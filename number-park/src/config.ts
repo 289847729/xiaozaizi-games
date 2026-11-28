@@ -1,4 +1,5 @@
 import type { GameId } from './games/types';
+import type { ThemeId } from './themes/types';
 
 export const GAME_WIDTH = 1920;
 export const GAME_HEIGHT = 1080;
@@ -18,6 +19,22 @@ export const MAX_HISTORY = 500;
 
 export const ENABLED_GAMES: readonly GameId[] = ['arith'];
 
+/** §6.4 / M3.2：素材已完成的主题才在选主题页显示（M6 之前只有小动物与奥特曼）。 */
+export const ENABLED_THEMES: readonly ThemeId[] = ['animals', 'ultraman'];
+
+/** §7：家长页入口长按时长（毫秒）。 */
+export const PARENT_GEAR_HOLD_MS = 3000;
+
+/** §6.4：背景音乐与庆祝小曲。所有主题共用一首。 */
+export const MUSIC_CONFIG = {
+  menuBgmKey: 'bgm.menu',
+  menuBgmFile: 'audio/common/bgm-menu.mp3',
+  menuBgmFadeInMs: 800,
+  menuBgmFadeOutMs: 500,
+  celebrateKey: 'music.celebrate',
+  celebrateFile: 'audio/common/music-celebrate.ogg',
+} as const;
+
 export const DIFFICULTY_CONFIG = {
   streakToLevelUp: 4,
   streakToLevelDown: 2,
@@ -33,6 +50,7 @@ export const AUDIO_CONFIG = {
   bgmVolumeDucked: 0.08,
   voiceVolume: 1.0,
   sfxVolume: 0.75,
+  musicVolume: 0.6,
 } as const;
 
 export const FONT_NUMBER = 'NumberFont, "Arial Rounded MT Bold", "Nunito", sans-serif';
@@ -45,6 +63,7 @@ export const SCENE_KEYS = {
   THEME_SELECT: 'ThemeSelectScene',
   GAME_SELECT: 'GameSelectScene',
   REWARD: 'RewardScene',
+  PARENT: 'ParentScene',
   ARITH: 'ArithScene',
   COMPARE: 'CompareScene',
   SEQUENCE: 'SequenceScene',

@@ -1,10 +1,20 @@
-// Smoke scenario: M3 加减法 L1~L4（小动物主题）+ 符号介绍 + 共享组件点数 + 第2次答错接着数示范 + 旧进度兼容 + L1~L4 各完整一局
+// Smoke scenario: M3.2 — 首页只显示小动物 + 菜单 BGM + 符号介绍 + 共享组件点数 + 第2次答错示范
+// + 自动语音不被切断（§6.3）+ L1~L4 各完整一局 + 家长页长按入口与手动调级别（L2 = 5 以内减法）
 export default [
   {
     name: 'reaches StartScene',
     action: 'waitFor',
     expression: `game.scene.isActive('StartScene')`,
     timeout: 10000,
+  },
+  { name: 'start-page', action: 'screenshot' },
+  {
+    name: 'BGM is silent on StartScene before the user clicks (browser autoplay rule)',
+    action: 'expect',
+    expect: {
+      expression: `game.registry.get('audioManager').isBgmPlaying()`,
+      equals: false,
+    },
   },
   {
     name: 'click Start button',
@@ -19,9 +29,24 @@ export default [
     timeout: 5000,
   },
   {
-    name: 'click animals theme card',
+    name: 'menu BGM starts on ThemeSelectScene',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').isBgmPlaying() === true`,
+    timeout: 3000,
+  },
+  {
+    name: 'ThemeSelectScene shows only animals (unfinished themes hidden, ultraman assets absent)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const cs = scene('ThemeSelectScene').themeCards; return cs.length === 1 && cs[0].themeId === 'animals'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'theme-select-animals-only', action: 'screenshot' },
+  {
+    name: 'click animals theme card (single card centered at x=640)',
     action: 'click',
-    x: 216,
+    x: 640,
     y: 396,
   },
   {
@@ -29,6 +54,14 @@ export default [
     action: 'waitFor',
     expression: `game.scene.isActive('GameSelectScene')`,
     timeout: 5000,
+  },
+  {
+    name: 'menu BGM keeps playing across menu pages without a second instance',
+    action: 'expect',
+    expect: {
+      expression: `game.registry.get('audioManager').isBgmPlaying() === true && game.sound.sounds.filter((s) => s.key === 'bgm.menu').length === 1`,
+      equals: true,
+    },
   },
   {
     name: 'GameSelectScene shows only arith card (1 card)',
@@ -71,6 +104,12 @@ export default [
     timeout: 5000,
   },
   {
+    name: 'menu BGM fades out within ~1s after entering the question page',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').isBgmPlaying() === false`,
+    timeout: 2000,
+  },
+  {
     name: 'symbol intro starts on first encounter with + / =',
     action: 'waitFor',
     expression: `scene('ArithScene').introState === 'running'`,
@@ -89,6 +128,14 @@ export default [
     expect: {
       expression: `(() => { const c = game.registry.get('progressStore').getSymbolIntroCount(); return c.plus === 1 && c.equal === 1; })()`,
       equals: true,
+    },
+  },
+  {
+    name: '§6.3 first question (with action voice + 2 symbol intros + question voice): no automatic voice was cut off',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+      equals: '[]',
     },
   },
   {
@@ -123,6 +170,14 @@ export default [
     action: 'waitFor',
     expression: `scene('ArithScene').readyForAnswer === true && scene('ArithScene').leftGroup.items.length === 3 && scene('ArithScene').rightGroup.items.length === 2`,
     timeout: 8000,
+  },
+  {
+    name: '§6.3 L1 addition (3+2): action voice finished before question voice, nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+      equals: '[]',
+    },
   },
   { name: 'l1-add', action: 'screenshot' },
   {
@@ -236,6 +291,14 @@ export default [
     expression: `scene('ArithScene').readyForAnswer === true && scene('ArithScene').singleGroup.items.filter((i) => i.removed && i.dashedBox.visible).length === 3`,
     timeout: 8000,
   },
+  {
+    name: '§6.3 L3 subtraction (7-3): action voice finished before question voice, nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+      equals: '[]',
+    },
+  },
   { name: 'l3-sub', action: 'screenshot' },
   {
     name: 'load deterministic L4 tenFrame question (10 + 4 = ?, options [13,14,15])',
@@ -264,6 +327,14 @@ export default [
     action: 'waitFor',
     expression: `scene('ArithScene').readyForAnswer === true && scene('ArithScene').tenFrameTopGroup.items.length === 10 && scene('ArithScene').tenFrameBottomGroup.items.length === 4`,
     timeout: 8000,
+  },
+  {
+    name: '§6.3 L4 tenFrame (10+4): action voice finished before question voice, nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+      equals: '[]',
+    },
   },
   { name: 'l4-tenframe', action: 'screenshot' },
   {
@@ -305,6 +376,14 @@ export default [
           timeout: 12000,
         },
         {
+          name: `L${lvl} §6.3 no automatic voice cut off before answering`,
+          action: 'expect',
+          expect: {
+            expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+            equals: '[]',
+          },
+        },
+        {
           name: `L${lvl} click correct answer card`,
           action: 'eval',
           code: `const s = scene('ArithScene'); const target = s.optionCards.find((c) => c.value === s.currentQuestion.answer); window.__roundDoneCount += 1; target.emit('pointerdown'); target.emit('pointerup');`,
@@ -317,12 +396,168 @@ export default [
       expression: `game.scene.isActive('RewardScene')`,
       timeout: 15000,
     },
+    {
+      name: `L${lvl} RewardScene has played the celebration tune and keeps loop BGM off`,
+      action: 'expect',
+      expect: {
+        expression: `(() => { const a = game.registry.get('audioManager'); return a.musicPlayCount >= 1 && a.isBgmPlaying() === false; })()`,
+        equals: true,
+      },
+    },
   ]),
   {
     name: 'ProgressStore recorded >= 20 arith answers and preserved 25 + 20 = 45 stars',
     action: 'expect',
     expect: {
       expression: `(() => { const st = game.registry.get('progressStore'); return st.getGameProgress('arith').totalAnswered >= 20 && st.getStars() >= 45; })()`,
+      equals: true,
+    },
+  },
+
+  // ── M3.2：家长页（§7）长按入口 + 手动调整级别 + 背景音乐开关 ─────────────────────
+  {
+    name: 'go back to StartScene for the parent-gear long-press test',
+    action: 'scene',
+    key: 'StartScene',
+    settle: 400,
+  },
+  {
+    name: 'parent gear exists at bottom-right and is small/subtle',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const g = scene('StartScene').gearButton; return !!g && g.alpha < 0.7 && g.scaleX <= 0.5; })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'a short click on the gear does NOT open the parent page',
+    action: 'click',
+    x: 1207,
+    y: 660,
+  },
+  { name: 'wait after short click', action: 'wait', ms: 600 },
+  {
+    name: 'still on StartScene after short click',
+    action: 'expect',
+    expect: {
+      expression: `game.scene.isActive('StartScene') && !game.scene.isActive('ParentScene')`,
+      equals: true,
+    },
+  },
+  {
+    name: 'press and hold the gear for 3 seconds (opens parent page)',
+    action: 'drag',
+    from: { x: 1207, y: 660 },
+    to: { x: 1207, y: 660 },
+    hold: 3400,
+  },
+  {
+    name: 'ParentScene is active after the long press',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ParentScene')`,
+    timeout: 3000,
+  },
+  {
+    name: 'parent page shows arith row at L1 and BGM toggle ON by default',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const p = scene('ParentScene'); return !!p.levelRows.arith && p.levelRows.arith.levelText.text.startsWith('L1') && p.bgmToggleLabel.text === '开'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'parent-page', action: 'screenshot' },
+  {
+    name: 'click the arith "level up" arrow (canvas 1400,370 → viewport 933,247)',
+    action: 'click',
+    x: 933,
+    y: 247,
+  },
+  { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
+  {
+    name: 'arith row now reads L2 · 5 以内减法 and is persisted in ProgressStore',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const p = scene('ParentScene'); const st = game.registry.get('progressStore'); return p.levelRows.arith.levelText.text === 'L2 · 5 以内减法' && st.getGameProgress('arith').level === 2 && st.getGameProgress('arith').streakRight === 0; })()`,
+      equals: true,
+    },
+  },
+  { name: 'parent-page-l2', action: 'screenshot' },
+  {
+    name: 'click BGM toggle to turn music off (canvas 1330,540 → viewport 887,360)',
+    action: 'click',
+    x: 887,
+    y: 360,
+  },
+  { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
+  {
+    name: 'BGM toggle reads 关 and is persisted',
+    action: 'expect',
+    expect: {
+      expression: `scene('ParentScene').bgmToggleLabel.text === '关' && game.registry.get('progressStore').getSettings().bgm === false`,
+      equals: true,
+    },
+  },
+  {
+    name: 'turn BGM back on for the next checks',
+    action: 'click',
+    x: 887,
+    y: 360,
+  },
+  { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
+  {
+    name: 'close the parent page with 完成 (canvas 960,830 → viewport 640,553)',
+    action: 'click',
+    x: 640,
+    y: 553,
+  },
+  {
+    name: 'returns to StartScene',
+    action: 'waitFor',
+    expression: `game.scene.isActive('StartScene')`,
+    timeout: 3000,
+  },
+  {
+    name: 'start an ArithScene round at the parent-set level (no forceLevel) and record every generated question',
+    action: 'eval',
+    code: `window.__l2Questions = []; window.__l2Hook = setInterval(() => { const s = game.scene.getScene('ArithScene'); if (s && s.scene.isActive() && s.readyForAnswer === true && s.currentQuestion && !window.__l2Questions[s.questionIndex]) { window.__l2Questions[s.questionIndex] = { op: s.currentQuestion.op, a: s.currentQuestion.a, b: s.currentQuestion.b, hint: s.currentQuestion.hint, level: s.currentQuestion.level }; } }, 50); game.scene.start('ArithScene', { themeId: 'animals' });`,
+  },
+  {
+    name: 'answer all 5 questions correctly in the parent-set L2 round',
+    action: 'repeat',
+    times: 5,
+    steps: [
+      {
+        name: 'L2 wait question ready',
+        action: 'waitFor',
+        expression: `game.scene.isActive('ArithScene') && scene('ArithScene').readyForAnswer === true`,
+        timeout: 12000,
+      },
+      {
+        name: 'L2 §6.3 no automatic voice cut off before answering',
+        action: 'expect',
+        expect: {
+          expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`,
+          equals: '[]',
+        },
+      },
+      {
+        name: 'L2 click correct answer card',
+        action: 'eval',
+        code: `const s = scene('ArithScene'); const target = s.optionCards.find((c) => c.value === s.currentQuestion.answer); target.emit('pointerdown'); target.emit('pointerup');`,
+      },
+    ],
+  },
+  {
+    name: 'L2 round reaches RewardScene',
+    action: 'waitFor',
+    expression: `game.scene.isActive('RewardScene')`,
+    timeout: 15000,
+  },
+  {
+    name: 'all 5 L2 questions were subtraction within 5 with countLeft hint',
+    action: 'expect',
+    expect: {
+      expression: `(() => { clearInterval(window.__l2Hook); const qs = window.__l2Questions; return qs.length === 5 && qs.every((q) => q.level === 2 && q.op === 'sub' && q.a >= 2 && q.a <= 5 && q.b >= 1 && q.b < q.a && q.hint === 'countLeft'); })()`,
       equals: true,
     },
   },

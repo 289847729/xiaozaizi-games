@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
-import { ENABLED_GAMES, FONT_NUMBER, FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
+import { ENABLED_GAMES, FONT_NUMBER, FONT_UI, MUSIC_CONFIG, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import type { GameId } from '../games/types';
+import { AudioManager } from '../core/AudioManager';
+import type { ProgressStore } from '../core/ProgressStore';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import type { ThemeConfig, ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
@@ -36,7 +38,13 @@ export class GameSelectScene extends Phaser.Scene {
 
     const { width, height } = this.scale;
     const themes = this.game.registry.get(REGISTRY_KEYS.THEMES) as ThemeRegistry;
+    const store = this.game.registry.get(REGISTRY_KEYS.PROGRESS) as ProgressStore;
     const theme = (data?.themeId && themes.getTheme(data.themeId)) || themes.getDefaultTheme();
+
+    // §6.4：菜单类页面循环播放背景音乐（页面切换不中断）
+    if (store.getSettings().bgm) {
+      AudioManager.get(this).startMenuBgm(this, MUSIC_CONFIG.menuBgmKey);
+    }
 
     this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height);
 

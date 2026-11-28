@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   FONT_NUMBER,
   FONT_UI,
+  MUSIC_CONFIG,
   QUESTIONS_PER_ROUND,
   REGISTRY_KEYS,
   SCENE_KEYS,
@@ -73,6 +74,7 @@ export class ArithScene extends Phaser.Scene {
   private forceLevel?: number;
   private forceQuestion?: ArithQuestion;
   private questionTimers: Phaser.Time.TimerEvent[] = [];
+  private advanceGuardTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SCENE_KEYS.ARITH);
@@ -97,8 +99,17 @@ export class ArithScene extends Phaser.Scene {
     this.activeIntroSymbol = null;
     this.questionToken = 0;
 
+    // §6.3：上一页（奖励页表扬等）可能还有语音在播；进入新场景前先停掉并清空记录，
+    // 避免它被本题的动作语音“打断”而污染本场景的无切断断言。
+    const audio = AudioManager.get(this);
+    audio.stopVoice();
+    audio.clearInterruptedKeys();
+
     const { width, height } = this.scale;
     this.add.image(width / 2, height / 2, `${this.theme.id}-bg`).setDisplaySize(width, height);
+
+    // §6.4：进入做题页面 500ms 内淡出背景音乐，做题全程不放
+    AudioManager.get(this).fadeOutMenuBgm(this, MUSIC_CONFIG.menuBgmFadeOutMs);
 
     this.createTopBar(width);
     this.mascot = this.add
@@ -225,6 +236,11 @@ export class ArithScene extends Phaser.Scene {
     this.clearQuestionObjects();
     this.questionToken += 1;
     const token = this.questionToken;
+    // 换题瞬间先撤销“可作答”，等新题的自动语音全部播完再置回 true
+    this.readyForAnswer = false;
+    this.answeredCurrent = false;
+    // §6.3：每题开始时清零「被打断语音」记录，方便断言题目呈现期间没有自动语音被切断
+    AudioManager.get(this).clearInterruptedKeys();
 
     const itemIds = this.theme.items.map((item) => item.id);
     const question =
@@ -261,6 +277,29 @@ export class ArithScene extends Phaser.Scene {
 
     const audio = AudioManager.get(this);
     const texKey = `${this.theme.id}-item-${q.itemId}`;
+
+    /** §6.3：动作语音与动画都结束后才继续（等动作语音说完，自动旁白不互相打断）。 */
+    const runVisualStep = (voiceKey: string, runAnimation: (onAnimDone: () => void) => void) => {
+      let voiceDone = false;
+      let animDone = false;
+      let invoked = false;
+      const maybeFinish = () => {
+        if (invoked) return;
+        if (voiceDone && animDone) {
+          invoked = true;
+          this.scheduleQuestionTimer(180, afterVisualAction);
+        }
+      };
+      const fallbackTimer = playVoiceWithFallback(this, audio, voiceKey, () => {
+        voiceDone = true;
+        maybeFinish();
+      });
+      this.questionTimers.push(fallbackTimer);
+      runAnimation(() => {
+        animDone = true;
+        maybeFinish();
+      });
+    };
 
     const afterVisualAction = () => {
       if (!this.scene.isActive() || token !== this.questionToken) return;
@@ -307,19 +346,17 @@ export class ArithScene extends Phaser.Scene {
           if (!this.scene.isActive() || token !== this.questionToken) return;
           this.revealOperatorAndB();
           this.tenFrame?.redrawBottomHighlight(bottomCount);
-          audio.playVoice(`act.add.${q.itemId}`);
-          this.tenFrameBottomGroup?.animateSlideIn(360, 420, () => {
-            this.scheduleQuestionTimer(180, afterVisualAction);
+          runVisualStep(`act.add.${q.itemId}`, (onAnimDone) => {
+            this.tenFrameBottomGroup?.animateSlideIn(360, 420, onAnimDone);
           });
         });
       } else {
         this.scheduleQuestionTimer(240, () => {
           if (!this.scene.isActive() || token !== this.questionToken) return;
           this.revealOperatorAndB();
-          audio.playVoice(`act.sub.${q.itemId}`);
           const removeIndices = this.tenFrameBottomGroup!.items.map((_, idx) => idx);
-          this.tenFrameBottomGroup?.animateRunAwayToGhost(removeIndices, 1980, () => {
-            this.scheduleQuestionTimer(180, afterVisualAction);
+          runVisualStep(`act.sub.${q.itemId}`, (onAnimDone) => {
+            this.tenFrameBottomGroup?.animateRunAwayToGhost(removeIndices, 1980, onAnimDone);
           });
         });
       }
@@ -378,9 +415,8 @@ export class ArithScene extends Phaser.Scene {
           duration: 260,
           ease: 'Back.easeOut',
         });
-        audio.playVoice(`act.add.${q.itemId}`);
-        this.rightGroup?.animateSlideIn(440, 420, () => {
-          this.scheduleQuestionTimer(180, afterVisualAction);
+        runVisualStep(`act.add.${q.itemId}`, (onAnimDone) => {
+          this.rightGroup?.animateSlideIn(440, 420, onAnimDone);
         });
       });
     } else {
@@ -393,13 +429,12 @@ export class ArithScene extends Phaser.Scene {
       this.scheduleQuestionTimer(240, () => {
         if (!this.scene.isActive() || token !== this.questionToken) return;
         this.revealOperatorAndB();
-        audio.playVoice(`act.sub.${q.itemId}`);
         const removeIndices: number[] = [];
         for (let i = q.a - q.b; i < q.a; i++) {
           removeIndices.push(i);
         }
-        this.singleGroup?.animateRunAwayToGhost(removeIndices, 1980, () => {
-          this.scheduleQuestionTimer(180, afterVisualAction);
+        runVisualStep(`act.sub.${q.itemId}`, (onAnimDone) => {
+          this.singleGroup?.animateRunAwayToGhost(removeIndices, 1980, onAnimDone);
         });
       });
     }
@@ -603,6 +638,7 @@ export class ArithScene extends Phaser.Scene {
 
     if (value === q.answer) {
       this.answeredCurrent = true;
+      this.readyForAnswer = false;
       this.clearQuestionTimers();
 
       card.setState('selected');
@@ -662,6 +698,13 @@ export class ArithScene extends Phaser.Scene {
         },
       );
       this.questionTimers.push(fallbackTimer);
+      // 硬上限：无论语音回调是否到达，最多再等 9 秒一定进入下一题（避免极端情况下流程卡死）
+      this.advanceGuardTimer?.remove(false);
+      this.advanceGuardTimer = this.time.delayedCall(9000, () => {
+        if (this.answeredCurrent && this.currentQuestion === q && this.scene.isActive()) {
+          this.advanceToNextQuestion();
+        }
+      });
       return;
     }
 
@@ -755,6 +798,8 @@ export class ArithScene extends Phaser.Scene {
 
   private advanceToNextQuestion(): void {
     if (!this.scene.isActive()) return;
+    this.advanceGuardTimer?.remove(false);
+    this.advanceGuardTimer = undefined;
     if (this.questionIndex + 1 >= QUESTIONS_PER_ROUND) {
       this.scene.start(SCENE_KEYS.REWARD, {
         themeId: this.theme.id,
@@ -809,6 +854,8 @@ export class ArithScene extends Phaser.Scene {
       timer.remove(false);
     }
     this.questionTimers = [];
+    this.advanceGuardTimer?.remove(false);
+    this.advanceGuardTimer = undefined;
   }
 
   private clearQuestionObjects(): void {

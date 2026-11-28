@@ -71,7 +71,44 @@ describe('ProgressStore', () => {
     expect(p.games.compare.level).toBe(2);
     expect((p.games as Record<string, unknown>).count).toBeUndefined();
     expect(p.symbolIntroCount).toEqual({ plus: 0, minus: 0, equal: 0 });
+    expect(p.settings).toEqual({ bgm: true });
     expect(p.history).toEqual([{ ts: 200, game: 'compare', level: 2, firstTry: false }]);
+  });
+
+  it('backfills settings.bgm=true when an older v1 record lacks settings, and persists toggles', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        stars: 7,
+        games: { arith: { level: 2, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 } },
+        symbolIntroCount: { plus: 3, minus: 1, equal: 3 },
+      }),
+    );
+
+    const store = new ProgressStore(storage);
+    expect(store.getStars()).toBe(7);
+    expect(store.getSettings()).toEqual({ bgm: true });
+
+    store.setBgmEnabled(false);
+    const reloaded = new ProgressStore(storage);
+    expect(reloaded.getSettings()).toEqual({ bgm: false });
+  });
+
+  it('setLevelManual sets the level and clears both streak counters for the next round', () => {
+    const store = new ProgressStore(new MemoryStorage());
+    store.updateGameProgress('arith', { streakRight: 3, streakWrong: 1 });
+
+    store.setLevelManual('arith', 2);
+
+    const g = store.getGameProgress('arith');
+    expect(g.level).toBe(2);
+    expect(g.streakRight).toBe(0);
+    expect(g.streakWrong).toBe(0);
+    // 手动调到 L2 后，下一局不会因为之前的连胜而被 onRoundStart 升回 L3
+    store.setLevelManual('arith', 99);
+    expect(store.getGameProgress('arith').level).toBe(99); // 上限由 DifficultyEngine 按玩法最高级裁剪
   });
 
   it('truncates history to MAX_HISTORY (500)', () => {

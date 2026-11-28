@@ -48,20 +48,29 @@ describe('ArithGenerator', () => {
           expect(q.visual).toBe('pictures');
           expect(q.hint).toBe('countOn');
         } else if (level === 2) {
-          expect(q.op).toBe('add');
-          expect(q.a).toBeGreaterThanOrEqual(1);
-          expect(q.b).toBeGreaterThanOrEqual(1);
-          expect(q.a + q.b).toBeLessThanOrEqual(10);
-          expect(q.visual).toBe('pictures');
-          expect(q.hint).toBe('countOn');
-        } else if (level === 3) {
+          // v2.1：L2 = 5 以内减法，2 ≤ a ≤ 5，1 ≤ b < a
           expect(q.op).toBe('sub');
           expect(q.a).toBeGreaterThanOrEqual(2);
-          expect(q.a).toBeLessThanOrEqual(10);
+          expect(q.a).toBeLessThanOrEqual(5);
           expect(q.b).toBeGreaterThanOrEqual(1);
           expect(q.b).toBeLessThan(q.a);
           expect(q.visual).toBe('pictures');
           expect(q.hint).toBe('countLeft');
+        } else if (level === 3) {
+          // v2.1：L3 = 10 以内加减混合，各占一半；hint 按运算符取值
+          expect(q.visual).toBe('pictures');
+          if (q.op === 'add') {
+            expect(q.a).toBeGreaterThanOrEqual(1);
+            expect(q.b).toBeGreaterThanOrEqual(1);
+            expect(q.a + q.b).toBeLessThanOrEqual(10);
+            expect(q.hint).toBe('countOn');
+          } else {
+            expect(q.a).toBeGreaterThanOrEqual(2);
+            expect(q.a).toBeLessThanOrEqual(10);
+            expect(q.b).toBeGreaterThanOrEqual(1);
+            expect(q.b).toBeLessThan(q.a);
+            expect(q.hint).toBe('countLeft');
+          }
         } else if (level === 4) {
           expect(q.visual).toBe('tenFrame');
           expect(q.hint).toBe('tenFrame');
@@ -118,8 +127,8 @@ describe('ArithGenerator', () => {
         expect(ratio).toBeLessThanOrEqual(0.42);
       }
 
-      // L4 与 L5 加减各占一半
-      if (level === 4 || level === 5) {
+      // L3、L4 与 L5 加减各占一半
+      if (level === 3 || level === 4 || level === 5) {
         expect(addCount / 1000).toBeGreaterThanOrEqual(0.42);
         expect(subCount / 1000).toBeGreaterThanOrEqual(0.42);
       }

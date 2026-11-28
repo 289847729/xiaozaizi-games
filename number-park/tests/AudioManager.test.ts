@@ -120,4 +120,93 @@ describe('AudioManager', () => {
     expect(created.has('num.8')).toBe(true);
     expect(audio.lastSpokenKey).toBe('num.8');
   });
+
+  it('records the key of a voice that gets cut off by the next play call (§6.3 diagnostics)', () => {
+    const { backend, created } = createFakeBackend(['act.add.rabbit', 'eq.add.3.2']);
+    const audio = new AudioManager(backend);
+
+    audio.playVoice('act.add.rabbit');
+    // 动作语音还没播完就读题 —— 这正是 §6.3 要避免的“自动旁白互相打断”
+    audio.playVoice('eq.add.3.2');
+
+    expect(audio.interruptedKeys).toEqual(['act.add.rabbit']);
+    expect(created.get('act.add.rabbit')![0].stop).toHaveBeenCalledTimes(1);
+
+    // 正常播完再播下一条：不记为打断
+    created.get('eq.add.3.2')![0].triggerComplete();
+    audio.playVoice('eq.add.3.2');
+    expect(audio.interruptedKeys).toEqual(['act.add.rabbit']);
+
+    audio.clearInterruptedKeys();
+    expect(audio.interruptedKeys).toEqual([]);
+  });
+
+  it('a queued sequence plays each segment after the previous one completes without recording interruptions', () => {
+    const { backend, created } = createFakeBackend(['ans.add.3.2', 'praise.common.1']);
+    const audio = new AudioManager(backend);
+    const done = vi.fn();
+
+    audio.playSequence(['ans.add.3.2', 'praise.common.1'], done);
+    created.get('ans.add.3.2')![0].triggerComplete();
+    created.get('praise.common.1')![0].triggerComplete();
+
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(audio.interruptedKeys).toEqual([]);
+    expect(audio.spokenHistory).toEqual(['ans.add.3.2', 'praise.common.1']);
+  });
+
+  it('menu BGM: fades in once, is shared across menu pages, ducks under voice and fades out on game entry', () => {
+    const { backend, created } = createFakeBackend(['bgm.menu', 'num.2']);
+    const audio = new AudioManager(backend);
+
+    // 用手动 tween 替代 Phaser 场景 tween，只验证调用约定
+    const tweens: Array<{ targets: { v: number }; v: number; onComplete?: () => void; onUpdate?: () => void }> = [];
+    const fakeScene = {
+      tweens: {
+        add: (t: (typeof tweens)[number]) => {
+          tweens.push(t);
+          return t;
+        },
+        killTweensOf: vi.fn(),
+      },
+    } as unknown as Parameters<AudioManager['startMenuBgm']>[0];
+
+    audio.startMenuBgm(fakeScene);
+    const bgmInst = created.get('bgm.menu')![0];
+    expect(bgmInst.play).toHaveBeenCalledTimes(1);
+    // 进入第二个菜单页：不新建实例，只再发起一次淡入（接续当前音量）
+    audio.startMenuBgm(fakeScene);
+    expect(created.get('bgm.menu')).toHaveLength(1);
+
+    // 模拟淡入完成（把所有已发起的淡入 tween 都走完）
+    for (const t of tweens) {
+      t.targets.v = 0.2;
+      t.onUpdate?.();
+      t.onComplete?.();
+    }
+    expect(bgmInst.setVolume).toHaveBeenLastCalledWith(0.2);
+    expect(tweens[0].targets.v).toBeCloseTo(0.2);
+
+    // 语音播放时压低（无淡变进行中）
+    audio.speakNumber(2);
+    expect(bgmInst.setVolume).toHaveBeenLastCalledWith(AUDIO_CONFIG.bgmVolumeDucked);
+    created.get('num.2')![0].triggerComplete();
+    expect(bgmInst.setVolume).toHaveBeenLastCalledWith(AUDIO_CONFIG.bgmVolumeNormal);
+
+    // 进入做题页：淡出到 0 后停止并销毁
+    audio.fadeOutMenuBgm(fakeScene, 500);
+    const fadeOut = tweens[tweens.length - 1];
+    fadeOut.targets.v = 0;
+    fadeOut.onUpdate?.();
+    fadeOut.onComplete?.();
+    expect(bgmInst.setVolume).toHaveBeenLastCalledWith(0);
+    expect(bgmInst.stop).toHaveBeenCalledTimes(1);
+    expect(bgmInst.destroy).toHaveBeenCalledTimes(1);
+    expect(audio.isBgmPlaying()).toBe(false);
+
+    // 回到菜单页：重新创建并淡入
+    audio.startMenuBgm(fakeScene);
+    expect(created.get('bgm.menu')).toHaveLength(2);
+    expect(audio.isBgmPlaying()).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { AUDIO_CONFIG, REGISTRY_KEYS } from '../config';
+import { AUDIO_CONFIG, MUSIC_CONFIG, REGISTRY_KEYS } from '../config';
 
 /** §M3.1：语音回调超时兜底的最长时间（毫秒）。 */
 const VOICE_CALLBACK_MAX_TIMEOUT_MS = 6000;
@@ -124,7 +124,10 @@ function createPhaserBackend(scene: Phaser.Scene): SoundBackend {
 export class AudioManager {
   private readonly backend: SoundBackend;
   private currentVoice: SoundInstanceLike | null = null;
+  private currentVoiceKey: string | null = null;
   private bgm: SoundInstanceLike | null = null;
+  private bgmVolume = 0;
+  private bgmFade: { scene: Phaser.Scene; target: { v: number } } | null = null;
   private queue: string[] = [];
   private onQueueDone?: () => void;
   private playToken = 0;
@@ -132,7 +135,12 @@ export class AudioManager {
   private hoverBlocked = false;
 
   public lastSpokenKey: string | null = null;
+  public lastSfxKey: string | null = null;
+  public lastMusicKey: string | null = null;
+  public musicPlayCount = 0;
   public readonly spokenHistory: string[] = [];
+  /** §6.3：被后续播放切断的语音 key（诊断用；孩子主动操作打断属正常，测试关注自动语音）。 */
+  public readonly interruptedKeys: string[] = [];
 
   constructor(backend: SoundBackend) {
     this.backend = backend;
@@ -205,7 +213,17 @@ export class AudioManager {
   /** 播放音效：不打断语音。 */
   playSfx(key: string): void {
     if (!this.backend.hasAudio(key)) return;
+    this.lastSfxKey = key;
     this.backend.playSfx(key, AUDIO_CONFIG.sfxVolume);
+  }
+
+  /** §6.4：播放一次性音乐小曲（奖励页庆祝曲），不打断语音；返回本次播放序号（0 表示音频缺失未播）。 */
+  playMusic(key: string): number {
+    if (!this.backend.hasAudio(key)) return 0;
+    this.musicPlayCount += 1;
+    this.lastMusicKey = key;
+    this.backend.playSfx(key, AUDIO_CONFIG.musicVolume);
+    return this.musicPlayCount;
   }
 
   stopVoice(): void {
@@ -213,15 +231,23 @@ export class AudioManager {
     this.stopVoiceInternal();
   }
 
+  clearInterruptedKeys(): void {
+    this.interruptedKeys.length = 0;
+  }
+
   private stopVoiceInternal(): void {
     this.playToken += 1;
     this.queue = [];
     this.onQueueDone = undefined;
     if (this.currentVoice) {
+      if (this.currentVoiceKey) {
+        this.interruptedKeys.push(this.currentVoiceKey);
+      }
       this.currentVoice.stop();
       this.currentVoice.destroy();
       this.currentVoice = null;
     }
+    this.currentVoiceKey = null;
     this.restoreBgmVolume();
   }
 
@@ -234,15 +260,77 @@ export class AudioManager {
     const snd = this.backend.add(key, { loop: true, volume: AUDIO_CONFIG.bgmVolumeNormal });
     if (snd) {
       this.bgm = snd;
+      this.bgmVolume = AUDIO_CONFIG.bgmVolumeNormal;
       snd.play({ loop: true, volume: AUDIO_CONFIG.bgmVolumeNormal });
     }
   }
 
+  isBgmPlaying(): boolean {
+    return this.bgm !== null;
+  }
+
+  /** §6.4：菜单类页面淡入背景音乐（同一时刻只保留一个实例，页面切换不中断、不重叠）。 */
+  startMenuBgm(scene: Phaser.Scene, key: string = MUSIC_CONFIG.menuBgmKey): void {
+    if (!this.bgm) {
+      const snd = this.backend.add(key, { loop: true, volume: 0 });
+      if (!snd) return;
+      this.bgm = snd;
+      this.bgmVolume = 0;
+      snd.play({ loop: true, volume: 0 });
+    }
+    this.tweenBgmVolume(scene, AUDIO_CONFIG.bgmVolumeNormal, MUSIC_CONFIG.menuBgmFadeInMs);
+  }
+
+  /** §6.4：进入做题页面 500ms 内淡出到静音并停止（全程不放背景音乐）。 */
+  fadeOutMenuBgm(scene: Phaser.Scene, ms: number = MUSIC_CONFIG.menuBgmFadeOutMs): void {
+    if (!this.bgm) return;
+    const snd = this.bgm;
+    this.tweenBgmVolume(scene, 0, ms, () => {
+      snd.stop();
+      snd.destroy();
+      if (this.bgm === snd) {
+        this.bgm = null;
+        this.bgmVolume = 0;
+      }
+    });
+  }
+
+  private tweenBgmVolume(scene: Phaser.Scene, to: number, ms: number, onComplete?: () => void): void {
+    if (this.bgmFade) {
+      this.bgmFade.scene.tweens.killTweensOf(this.bgmFade.target);
+      this.bgmFade = null;
+    }
+    const target = { v: this.bgmVolume };
+    this.bgmFade = { scene, target };
+    scene.tweens.add({
+      targets: target,
+      v: to,
+      duration: Math.max(1, ms),
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        this.bgmVolume = target.v;
+        this.bgm?.setVolume?.(target.v);
+      },
+      onComplete: () => {
+        if (this.bgmFade && this.bgmFade.target === target) {
+          this.bgmFade = null;
+        }
+        onComplete?.();
+      },
+    });
+  }
+
   private duckBgmVolume(): void {
+    if (!this.bgm) return;
+    if (this.bgmFade) return; // 淡入/淡出过程中不压低，避免和渐变互相打架
+    this.bgmVolume = AUDIO_CONFIG.bgmVolumeDucked;
     this.bgm?.setVolume?.(AUDIO_CONFIG.bgmVolumeDucked);
   }
 
   private restoreBgmVolume(): void {
+    if (!this.bgm) return;
+    if (this.bgmFade) return;
+    this.bgmVolume = AUDIO_CONFIG.bgmVolumeNormal;
     this.bgm?.setVolume?.(AUDIO_CONFIG.bgmVolumeNormal);
   }
 
@@ -271,12 +359,14 @@ export class AudioManager {
       }
 
       this.currentVoice = inst;
+      this.currentVoiceKey = nextKey;
       this.duckBgmVolume();
       inst.once('complete', () => {
         if (token !== this.playToken) return;
         if (this.currentVoice === inst) {
           inst.destroy();
           this.currentVoice = null;
+          this.currentVoiceKey = null;
         }
         this.playNextInQueue(token);
       });

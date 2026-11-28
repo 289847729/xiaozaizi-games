@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT_UI, QUESTIONS_PER_ROUND, REGISTRY_KEYS, REWARD_BUTTON_DELAY_MS, SCENE_KEYS } from '../config';
+import { FONT_UI, MUSIC_CONFIG, QUESTIONS_PER_ROUND, REGISTRY_KEYS, REWARD_BUTTON_DELAY_MS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import { Feedback } from '../core/Feedback';
 import type { ProgressStore } from '../core/ProgressStore';
@@ -32,7 +32,12 @@ export class RewardScene extends Phaser.Scene {
     const starsEarned = Math.min(QUESTIONS_PER_ROUND, Math.max(1, data?.starsEarned ?? QUESTIONS_PER_ROUND));
 
     store.addStars(starsEarned);
-    AudioManager.get(this).playVoice('praise.common.1');
+
+    // §6.4：奖励页不放循环音乐，播放一段 3~5 秒庆祝小曲；语音表扬照常
+    const audio = AudioManager.get(this);
+    audio.fadeOutMenuBgm(this);
+    audio.playMusic(MUSIC_CONFIG.celebrateKey);
+    audio.playVoice('praise.common.1');
 
     this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height);
 
