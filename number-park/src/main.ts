@@ -1,29 +1,36 @@
 import Phaser from 'phaser';
 import './style.css';
+import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { BootScene } from './scenes/BootScene';
-import { PreloaderScene } from './scenes/PreloaderScene';
-import { MainMenuScene } from './scenes/MainMenuScene';
-import { GameScene } from './scenes/GameScene';
-import { GameOverScene } from './scenes/GameOverScene';
+import { PreloadScene } from './scenes/PreloadScene';
+import { StartScene } from './scenes/StartScene';
+import { ThemeSelectScene } from './scenes/ThemeSelectScene';
+import { GameSelectScene } from './scenes/GameSelectScene';
+import { RewardScene } from './scenes/RewardScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
-  width: 1920,
-  height: 1080,
-  backgroundColor: '#1d1d2b',
+  width: GAME_WIDTH,
+  height: GAME_HEIGHT,
+  backgroundColor: '#e8f7ff',
   pixelArt: false,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, PreloaderScene, MainMenuScene, GameScene, GameOverScene],
+  scene: [
+    BootScene,
+    PreloadScene,
+    StartScene,
+    ThemeSelectScene,
+    GameSelectScene,
+    RewardScene,
+  ],
 };
 
 const game = new Phaser.Game(config);
 
-// Exposes the game to the playtest harness. Present in dev and in playtest builds
-// (VITE_PLAYTEST is set only by the harness); absent from the bundle you ship.
 if (import.meta.env.DEV || import.meta.env.VITE_PLAYTEST === 'true') {
   (window as unknown as { __PHASER_GAME__: Phaser.Game }).__PHASER_GAME__ = game;
 }
