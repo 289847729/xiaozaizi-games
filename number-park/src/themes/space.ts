@@ -26,4 +26,5 @@ export const spaceTheme: ThemeConfig = {
     intro: 'nav.theme.space',
     praise: ['praise.space.1', 'praise.space.2', 'praise.space.3'],
   },
+  effects: 'space',
 };

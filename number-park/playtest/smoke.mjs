@@ -1,4 +1,4 @@
-// Smoke scenario: M3.2 — 首页只显示小动物 + 菜单 BGM + 符号介绍 + 共享组件点数 + 第2次答错示范
+// Smoke scenario: M3.3 — 防猜题、第 1 次答错就讲解、金灰星、整关规则、庆祝特效；以及 M3.2 — 首页只显示小动物 + 菜单 BGM + 符号介绍 + 共享组件点数 + 第2次答错示范
 // + 自动语音不被切断（§6.3）+ L1~L4 各完整一局 + 家长页长按入口与手动调级别（L2 = 5 以内减法）
 export default [
   {
@@ -104,6 +104,11 @@ export default [
     timeout: 5000,
   },
   {
+    name: 'install anti-guess sampler (every 25ms: cards must stay hidden/unclickable until the question voice has finished)',
+    action: 'eval',
+    code: `window.__ag = { samples: 0, violations: [] }; window.__agHook = setInterval(() => { const s = game.scene.getScene('ArithScene'); if (!s || !s.scene.isActive() || !s.currentQuestion || s.answeredCurrent || s.optionCards.length === 0) return; const a = game.registry.get('audioManager'); const q = s.currentQuestion; const eqKey = 'eq.' + q.op + '.' + q.a + '.' + q.b; window.__ag.samples += 1; const shown = s.optionCards.some((c) => c.visible || (c.input && c.input.enabled)); if (!s.readyForAnswer && shown) window.__ag.violations.push('shown-before-ready q' + s.questionIndex + ' ' + eqKey); if (s.readyForAnswer && a.getCurrentVoiceKey() === eqKey && !window.__agReplay) window.__ag.violations.push('ready-while-question-voice q' + s.questionIndex + ' ' + eqKey); }, 25);`,
+  },
+  {
     name: 'menu BGM fades out within ~1s after entering the question page',
     action: 'waitFor',
     expression: `game.registry.get('audioManager').isBgmPlaying() === false`,
@@ -166,6 +171,34 @@ export default [
     settle: 400,
   },
   {
+    name: 'wait until the question voice eq.add.3.2 is playing',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').getCurrentVoiceKey() === 'eq.add.3.2'`,
+    timeout: 8000,
+    poll: 30,
+  },
+  {
+    name: 'v2.2 anti-guess: while the question is being read, cards are hidden and not clickable',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.readyForAnswer === false && s.optionCards.every((c) => !c.visible && !c.input.enabled); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'try to click the correct card while the question is being read',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === 5); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  {
+    name: 'the early click is ignored and the question voice was not cut off',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.results[0] === null && s.wrongCount === 0 && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'; })()`,
+      equals: true,
+    },
+  },
+  {
     name: 'wait L1 addition question ready',
     action: 'waitFor',
     expression: `scene('ArithScene').readyForAnswer === true && scene('ArithScene').leftGroup.items.length === 3 && scene('ArithScene').rightGroup.items.length === 2`,
@@ -208,32 +241,31 @@ export default [
       equals: 3,
     },
   },
+  // ── M3.3 §5.3：第 1 次答错就讲解 ─────────────────────────────────────────
   {
     name: '1st wrong answer: click card 4',
     action: 'click',
     x: 433,
     y: 593,
   },
-  { name: 'wait 1st wrong feedback', action: 'wait', ms: 200 },
+  { name: 'wait 1st wrong feedback', action: 'wait', ms: 150 },
   {
-    name: 'wrongCount is 1 and plays fb.retry',
+    name: '§5.3 1st wrong: explanation starts at once ("我们一起来看看"), all cards locked',
     action: 'expect',
     expect: {
-      expression: `scene('ArithScene').wrongCount === 1 && game.registry.get('audioManager').lastSpokenKey === 'fb.retry'`,
+      expression: `(() => { const s = scene('ArithScene'); const a = game.registry.get('audioManager'); return s.wrongCount === 1 && s.demoState === 'running' && a.spokenHistory.slice(-3).includes('fb.look') && s.optionCards.every((c) => !c.input.enabled); })()`,
       equals: true,
     },
   },
   {
-    name: '2nd wrong answer: click card 6 to trigger countOn demo',
-    action: 'click',
-    x: 847,
-    y: 593,
+    name: 'clicking during the explanation does nothing',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === 5); t.emit('pointerdown'); t.emit('pointerup');`,
   },
   {
-    name: 'wait demo running',
-    action: 'waitFor',
-    expression: `scene('ArithScene').demoState === 'running'`,
-    timeout: 4000,
+    name: 'still unanswered after a click during the explanation',
+    action: 'expect',
+    expect: { expression: `scene('ArithScene').results[0] === null && scene('ArithScene').demoState === 'running'`, equals: true },
   },
   {
     name: 'hover during demo does not break demo lock',
@@ -249,7 +281,7 @@ export default [
     },
   },
   {
-    name: 'countOn demo finishes and glows correct card',
+    name: 'countOn explanation finishes',
     action: 'waitFor',
     expression: `scene('ArithScene').demoState === 'done'`,
     timeout: 15000,
@@ -262,7 +294,45 @@ export default [
       equals: '4,5',
     },
   },
-  { name: 'wrong-twice-counton', action: 'screenshot' },
+  {
+    name: 'after explanation: wrong card faded, correct card glows, the other card clickable again',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const cs = scene('ArithScene').optionCards; const by = (v) => cs.find((c) => c.value === v); return by(4).cardState === 'disabled' && by(4).alpha < 0.5 && by(5).cardState === 'glow' && by(5).input.enabled && by(6).cardState === 'normal' && by(6).input.enabled; })()`,
+      equals: true,
+    },
+  },
+  { name: 'wrong-first-explained', action: 'screenshot' },
+  {
+    name: 'wrong again after explanation: click card 6',
+    action: 'click',
+    x: 847,
+    y: 593,
+  },
+  { name: 'wait wrong-again feedback', action: 'wait', ms: 150 },
+  {
+    name: 'wrong again: "看看发光的那张", no second explanation',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.demoState === 'done' && game.registry.get('audioManager').lastSpokenKey === 'fb.lookglow'; })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'click the glowing correct card 5',
+    action: 'click',
+    x: 640,
+    y: 593,
+  },
+  { name: 'wait correct-after-help feedback', action: 'wait', ms: 200 },
+  {
+    name: 'correct after help: "对啦！", star slot 1 turns gray, no gold star',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.results[0] === false && s.starStates[0] === 'gray' && game.registry.get('audioManager').spokenHistory.slice(-2).includes('fb.ok'); })()`,
+      equals: true,
+    },
+  },
   {
     name: 'load deterministic L3 subtraction question (7 - 3 = ?, options [3,4,5])',
     action: 'scene',
@@ -397,6 +467,12 @@ export default [
       timeout: 15000,
     },
     {
+      name: `L${lvl} all-gold round shows ${lvl < 4 ? '下一关' : '再来一关（已是最高关）'}`,
+      action: 'waitFor',
+      expression: `scene('RewardScene').actionLabel === '${lvl < 4 ? '下一关' : '再来一关'}'`,
+      timeout: 5000,
+    },
+    {
       name: `L${lvl} RewardScene has played the celebration tune and keeps loop BGM off`,
       action: 'expect',
       expect: {
@@ -411,6 +487,240 @@ export default [
     expect: {
       expression: `(() => { const st = game.registry.get('progressStore'); return st.getGameProgress('arith').totalAnswered >= 20 && st.getStars() >= 45; })()`,
       equals: true,
+    },
+  },
+
+  // ── M3.3：金灰星、连对特效、整关规则、奖励页按钮 ────────────────────────────
+  {
+    name: 'prepare a mixed round at 第 2 关 (parent-set level, no forceLevel)',
+    action: 'eval',
+    code: `if (game.scene.isActive('RewardScene')) game.scene.stop('RewardScene'); const st = game.registry.get('progressStore'); st.setLevelManual('arith', 2); window.__starsBefore = st.getStars(); game.registry.set('effectLog', []); game.scene.start('ArithScene', { themeId: 'animals' });`,
+  },
+  {
+    name: 'mixed round Q1 ready',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').questionIndex === 0 && scene('ArithScene').readyForAnswer === true`,
+    timeout: 12000,
+  },
+  {
+    name: 'top bar shows 第 2 关',
+    action: 'expect',
+    expect: { expression: `scene('ArithScene').levelLabel.text`, equals: '第 2 关' },
+  },
+  {
+    name: 'mixed round Q1: answer correctly on the first try (captured at 0.25× game speed so headless screenshots can keep up)',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); window.__fxLogLen = (game.registry.get('effectLog') || []).length; s.tweens.timeScale = 0.25; s.time.timeScale = 0.25; const t = s.optionCards.find((c) => c.value === s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  { name: 'correct-fx-0', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 150 },
+  { name: 'correct-fx-1', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 200 },
+  { name: 'correct-fx-2', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 250 },
+  { name: 'correct-fx-3', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 300 },
+  { name: 'correct-fx-4', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 350 },
+  { name: 'correct-fx-5', action: 'screenshot' },
+  { name: 'wait', action: 'wait', ms: 400 },
+  { name: 'correct-fx-6', action: 'screenshot' },
+  {
+    name: 'slow-motion correct effect finished',
+    action: 'waitFor',
+    expression: `(game.registry.get('effectLog') || []).length > window.__fxLogLen`,
+    timeout: 10000,
+  },
+  {
+    name: 'back to 1× speed; slow-motion run excluded from effect duration stats',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); s.tweens.timeScale = 1; s.time.timeScale = 1; game.registry.set('effectLog', (game.registry.get('effectLog') || []).slice(0, window.__fxLogLen));`,
+  },
+  {
+    name: 'Q1 star slot turned gold',
+    action: 'waitFor',
+    expression: `scene('ArithScene').starStates[0] === 'gold'`,
+    timeout: 3000,
+  },
+  ...[1, 2].flatMap((idx) => [
+    {
+      name: `mixed round Q${idx + 1} ready`,
+      action: 'waitFor',
+      expression: `game.scene.isActive('ArithScene') && scene('ArithScene').questionIndex === ${idx} && scene('ArithScene').readyForAnswer === true`,
+      timeout: 15000,
+    },
+    {
+      name: `mixed round Q${idx + 1}: answer correctly on the first try`,
+      action: 'eval',
+      code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+    },
+  ]),
+  { name: 'wait for combo animals to hop in', action: 'wait', ms: 1100 },
+  { name: 'combo-fx', action: 'screenshot' },
+  {
+    name: '§8.5.1 combo fires once on Q3 after 3 first-try answers, with "连对三题" voice',
+    action: 'expect',
+    expect: {
+      expression: `scene('ArithScene').comboPlayed === true && game.registry.get('audioManager').spokenHistory.includes('fx.combo')`,
+      equals: true,
+    },
+  },
+  {
+    name: 'mixed round Q4 ready',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').questionIndex === 3 && scene('ArithScene').readyForAnswer === true`,
+    timeout: 15000,
+  },
+  {
+    name: 'mixed round Q4: answer wrong first',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value !== s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  {
+    name: 'Q4 explanation finishes',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoState === 'done'`,
+    timeout: 20000,
+  },
+  {
+    name: 'mixed round Q4: then the glowing correct card',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  {
+    name: 'mixed round Q5 ready',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').questionIndex === 4 && scene('ArithScene').readyForAnswer === true`,
+    timeout: 15000,
+  },
+  {
+    name: 'top bar: 3 gold, 1 gray, current slot',
+    action: 'expect',
+    expect: { expression: `scene('ArithScene').starStates.join(',')`, equals: 'gold,gold,gold,gray,current' },
+  },
+  { name: 'stars-gold-gray-mix', action: 'screenshot' },
+  {
+    name: 'mixed round Q5: answer correctly',
+    action: 'eval',
+    code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  {
+    name: 'mixed round reaches RewardScene',
+    action: 'waitFor',
+    expression: `game.scene.isActive('RewardScene')`,
+    timeout: 15000,
+  },
+  { name: 'wait reward stars', action: 'wait', ms: 1600 },
+  {
+    name: 'reward (has gray): finished voice, only gold stars added (+4), gray slot is gray, 第 2 关 kept',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const r = scene('RewardScene'); const st = game.registry.get('progressStore'); return r.perfect === false && st.getStars() === window.__starsBefore + 4 && r.starSlots[3].fillColor === 0x9ca3af && st.getGameProgress('arith').level === 2 && game.registry.get('audioManager').spokenHistory.includes('reward.finished'); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'reward (has gray) shows 再来一次 after 3s',
+    action: 'waitFor',
+    expression: `scene('RewardScene').actionLabel === '再来一次'`,
+    timeout: 5000,
+  },
+  { name: 'reward-finished', action: 'screenshot' },
+  {
+    name: 'click 再来一次 (canvas 960,845 → viewport 640,563)',
+    action: 'click',
+    x: 640,
+    y: 563,
+  },
+  {
+    name: '再来一次 starts the same level',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').level === 2`,
+    timeout: 5000,
+  },
+  {
+    name: 'perfect round at 第 2 关: answer all 5 correctly',
+    action: 'repeat',
+    times: 5,
+    steps: [
+      {
+        name: 'perfect round wait question ready',
+        action: 'waitFor',
+        expression: `game.scene.isActive('ArithScene') && scene('ArithScene').readyForAnswer === true && scene('ArithScene').results[scene('ArithScene').questionIndex] === null`,
+        timeout: 15000,
+      },
+      {
+        name: 'perfect round click correct answer card',
+        action: 'eval',
+        code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value === s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+      },
+    ],
+  },
+  {
+    name: 'perfect round reaches RewardScene',
+    action: 'waitFor',
+    expression: `game.scene.isActive('RewardScene')`,
+    timeout: 15000,
+  },
+  { name: 'wait perfect effect (rainbow + balloons)', action: 'wait', ms: 1500 },
+  { name: 'reward-perfect', action: 'screenshot' },
+  {
+    name: 'reward (all gold): perfect voice + celebration tune; progress already moved to 第 3 关',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const r = scene('RewardScene'); const a = game.registry.get('audioManager'); return r.perfect === true && a.lastMusicKey === 'music.celebrate' && a.spokenHistory.includes('reward.perfect') && game.registry.get('progressStore').getGameProgress('arith').level === 3; })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'reward (all gold) shows 下一关 after 3s',
+    action: 'waitFor',
+    expression: `scene('RewardScene').actionLabel === '下一关'`,
+    timeout: 5000,
+  },
+  { name: 'reward-perfect-button', action: 'screenshot' },
+  {
+    name: 'click 下一关',
+    action: 'click',
+    x: 640,
+    y: 563,
+  },
+  {
+    name: '下一关 enters 第 3 关',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').level === 3 && scene('ArithScene').levelLabel.text === '第 3 关'`,
+    timeout: 5000,
+  },
+  {
+    name: '"第三关，开始！" is spoken before the first question',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').spokenHistory.includes('level.start.3')`,
+    timeout: 3000,
+  },
+  {
+    name: '第 3 关 first question becomes ready, nothing cut off',
+    action: 'waitFor',
+    expression: `scene('ArithScene').readyForAnswer === true && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'`,
+    timeout: 15000,
+  },
+  {
+    name: 'leave ArithScene and reset arith to 第 1 关 before the parent-page checks',
+    action: 'eval',
+    code: `game.scene.stop('ArithScene'); game.registry.get('progressStore').setLevelManual('arith', 1);`,
+  },
+  {
+    name: '§8.5.1 every effect finished within its limit (correct 1.5s / combo 2.5s / perfect 4s / finished 2s, game clock)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const lim = { correct: 1500, combo: 2500, perfect: 4000, finished: 2000 }; const log = game.registry.get('effectLog') || []; const names = new Set(log.map((e) => e.name)); return ['correct', 'combo', 'perfect', 'finished'].every((n) => names.has(n)) && log.every((e) => e.gameMs <= lim[e.name]); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'effect durations (max per effect, game ms / real ms)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const out = {}; for (const e of game.registry.get('effectLog') || []) { const k = e.effects + '.' + e.name; const o = out[k] || { n: 0, gameMax: 0, realMax: 0 }; o.n += 1; o.gameMax = Math.max(o.gameMax, e.gameMs); o.realMax = Math.max(o.realMax, e.realMs); out[k] = o; } return JSON.stringify(out); })()`,
     },
   },
 
@@ -445,11 +755,11 @@ export default [
     },
   },
   {
-    name: 'press and hold the gear for 3 seconds (opens parent page)',
+    name: 'press and hold the gear (≥ 3 s on the game clock) (opens parent page)',
     action: 'drag',
     from: { x: 1207, y: 660 },
     to: { x: 1207, y: 660 },
-    hold: 3400,
+    hold: 4500, // 游戏时钟在无界面慢帧下会落后于真实时间，按住时间留足余量
   },
   {
     name: 'ParentScene is active after the long press',
@@ -467,10 +777,10 @@ export default [
   },
   { name: 'parent-page', action: 'screenshot' },
   {
-    name: 'click the arith "level up" arrow (canvas 1400,370 → viewport 933,247)',
+    name: 'click the arith "level up" arrow (canvas 1400,420 → viewport 933,280)',
     action: 'click',
     x: 933,
-    y: 247,
+    y: 280,
   },
   { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
   {
@@ -483,10 +793,10 @@ export default [
   },
   { name: 'parent-page-l2', action: 'screenshot' },
   {
-    name: 'click BGM toggle to turn music off (canvas 1330,540 → viewport 887,360)',
+    name: 'click BGM toggle to turn music off (canvas 1330,620 → viewport 887,413)',
     action: 'click',
     x: 887,
-    y: 360,
+    y: 413,
   },
   { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
   {
@@ -501,7 +811,7 @@ export default [
     name: 'turn BGM back on for the next checks',
     action: 'click',
     x: 887,
-    y: 360,
+    y: 413,
   },
   { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
   {
@@ -560,5 +870,23 @@ export default [
       expression: `(() => { clearInterval(window.__l2Hook); const qs = window.__l2Questions; return qs.length === 5 && qs.every((q) => q.level === 2 && q.op === 'sub' && q.a >= 2 && q.a <= 5 && q.b >= 1 && q.b < q.a && q.hint === 'countLeft'); })()`,
       equals: true,
     },
+  },
+  {
+    name: 'anti-guess sampler: no card was ever shown or clickable before the question voice finished',
+    action: 'expect',
+    expect: {
+      expression: `(() => { clearInterval(window.__agHook); return window.__ag.samples > 200 ? JSON.stringify(window.__ag.violations) : 'too few samples: ' + window.__ag.samples; })()`,
+      equals: '[]',
+    },
+  },
+  {
+    name: 'anti-guess sampler sample count',
+    action: 'expect',
+    expect: { expression: `window.__ag.samples` },
+  },
+  {
+    name: '§6.3 advance guard never fired (advanceGuardFiredCount === 0)',
+    action: 'expect',
+    expect: { expression: `game.registry.get('audioManager').advanceGuardFiredCount`, equals: 0 },
   },
 ];

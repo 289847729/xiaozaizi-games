@@ -26,4 +26,5 @@ export const dinosaursTheme: ThemeConfig = {
     intro: 'nav.theme.dinosaurs',
     praise: ['praise.dinosaurs.1', 'praise.dinosaurs.2', 'praise.dinosaurs.3'],
   },
+  effects: 'dinosaurs',
 };

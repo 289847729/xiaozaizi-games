@@ -1,3 +1,13 @@
+# 背景音乐与庆祝小曲：最终选择
+
+- **背景音乐**：Carefree（Kevin MacLeod，CC BY 4.0）→ `number-park/public/audio/common/bgm-menu.mp3`（M3.3 转为 128 kbps）
+- **庆祝小曲**：Win Jingle（Fupi，CC0）→ `number-park/public/audio/common/music-celebrate.ogg`
+- 候选音频文件已在 M3.3 删除（从未提交到仓库），本目录只保留这份说明。来源与授权见 `number-park/public/assets/CREDITS.md`。
+
+---
+
+以下为 M3.2 第一步的候选说明原文，留作记录（文中的音频文件已删除）。
+
 # 背景音乐与庆祝小曲候选（M3.2 第一步）
 
 按设计文档 §6.4 准备：背景音乐 3 首候选 + 庆祝小曲 2 段候选，均为免费可用的儿童风格音乐。

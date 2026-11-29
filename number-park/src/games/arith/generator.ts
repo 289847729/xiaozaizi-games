@@ -1,3 +1,4 @@
+import { MAX_REPEAT_FROM_LAST_ROUND, QUESTIONS_PER_ROUND } from '../../config';
 import type { ArithQuestion } from '../types';
 
 export type Rng = () => number;
@@ -123,7 +124,51 @@ export function enumerateArithPairs(level: number): {
   return { add, sub };
 }
 
-/** 纯函数出题器：根据级别（L1~L7）、可用物件列表和随机源生成加减法题目。 */
+function clampLevel(level: number): number {
+  return Math.min(7, Math.max(1, Math.floor(level)));
+}
+
+/** 把一组算式包装成完整题目：按 §4.1.1 选项规则生成 3 个选项并打乱。 */
+function buildQuestion(level: number, pair: ArithPair, itemId: string, rng: Rng): ArithQuestion {
+  const meta = LEVEL_META[level];
+  const wrongOpValue = pair.op === 'add' ? Math.abs(pair.a - pair.b) : pair.a + pair.b;
+  const rawCandidates = [
+    pair.answer - 2,
+    pair.answer - 1,
+    pair.answer + 1,
+    pair.answer + 2,
+    wrongOpValue,
+  ];
+  const validCandidates = Array.from(
+    new Set(rawCandidates.filter((n) => n >= 1 && n <= 20 && n !== pair.answer)),
+  );
+  const distractors = shuffle(validCandidates, rng).slice(0, 2);
+  const options = shuffle([pair.answer, ...distractors], rng);
+
+  return {
+    game: 'arith',
+    level,
+    op: pair.op,
+    a: pair.a,
+    b: pair.b,
+    answer: pair.answer,
+    itemId,
+    visual: meta.visual,
+    hint: level === 3 ? MIXED_HINT[pair.op] : meta.hint,
+    options,
+  };
+}
+
+/** 题目签名，如 "add:3:2"。a、b、运算都相同算同一道题。 */
+export function arithSignature(q: { op: ArithPair['op']; a: number; b: number }): string {
+  return `${q.op}:${q.a}:${q.b}`;
+}
+
+function pickRandom<T>(arr: readonly T[], rng: Rng): T {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+/** 纯函数出题器（单题）：根据级别（L1~L7）、可用物件列表和随机源生成一道加减法题目。 */
 export function generateArithQuestion(
   level: number,
   itemIds: readonly string[],
@@ -132,45 +177,111 @@ export function generateArithQuestion(
   if (itemIds.length === 0) {
     throw new Error('generateArithQuestion requires at least one itemId');
   }
-
-  const clampedLevel = Math.min(7, Math.max(1, Math.floor(level)));
-  const meta = LEVEL_META[clampedLevel];
-  const { add, sub } = enumerateArithPairs(clampedLevel);
-
+  const lvl = clampLevel(level);
+  const { add, sub } = enumerateArithPairs(lvl);
   let pool: ArithPair[];
   if (add.length > 0 && sub.length > 0) {
     pool = rng() < 0.5 ? add : sub;
   } else {
     pool = add.length > 0 ? add : sub;
   }
+  const pair = pickRandom(pool, rng);
+  const itemId = pickRandom(itemIds, rng);
+  return buildQuestion(lvl, pair, itemId, rng);
+}
 
-  const chosen = pool[Math.floor(rng() * pool.length)];
-  const itemId = itemIds[Math.floor(rng() * itemIds.length)];
+export interface PreviousArithRound {
+  /** 上一关全部题目的签名（Progress.lastRound.arith）。 */
+  signatures?: readonly string[];
+  /** 上一关答错过的题目签名（Progress.missedLastRound.arith）。 */
+  missed?: readonly string[];
+}
 
-  const wrongOpValue = chosen.op === 'add' ? Math.abs(chosen.a - chosen.b) : chosen.a + chosen.b;
-  const rawCandidates = [
-    chosen.answer - 2,
-    chosen.answer - 1,
-    chosen.answer + 1,
-    chosen.answer + 2,
-    wrongOpValue,
-  ];
-  const validCandidates = Array.from(
-    new Set(rawCandidates.filter((n) => n >= 1 && n <= 20 && n !== chosen.answer)),
-  );
-  const distractors = shuffle(validCandidates, rng).slice(0, 2);
-  const options = shuffle([chosen.answer, ...distractors], rng);
+/**
+ * §4.1.1（v2.2）一次生成一关 5 道题，纯函数：
+ * - 同一关内算式互不相同；
+ * - 和上一关最多 MAX_REPEAT_FROM_LAST_ROUND 道相同；
+ * - 错题再出：上一关答错过的题如果属于本级别，本关第 2~4 题里放 1 道同运算、数字不同的题；
+ * - 相邻两题尽量换不同的物件。
+ */
+export function generateArithRound(
+  level: number,
+  itemIds: readonly string[],
+  rng: Rng = Math.random,
+  previousRound?: PreviousArithRound,
+  count = QUESTIONS_PER_ROUND,
+): ArithQuestion[] {
+  if (itemIds.length === 0) {
+    throw new Error('generateArithRound requires at least one itemId');
+  }
+  const lvl = clampLevel(level);
+  const pools = enumerateArithPairs(lvl);
+  const previous = new Set(previousRound?.signatures ?? []);
+  const used = new Set<string>();
+  let repeatCount = 0;
 
-  return {
-    game: 'arith',
-    level: clampedLevel,
-    op: chosen.op,
-    a: chosen.a,
-    b: chosen.b,
-    answer: chosen.answer,
-    itemId,
-    visual: meta.visual,
-    hint: clampedLevel === 3 ? MIXED_HINT[chosen.op] : meta.hint,
-    options,
+  const opsWithPairs = (['add', 'sub'] as const).filter((op) => pools[op].length > 0);
+
+  const candidatesFor = (op: ArithPair['op'], exclude?: string): ArithPair[] => {
+    const all = pools[op].filter((p) => {
+      const sig = arithSignature(p);
+      return !used.has(sig) && sig !== exclude;
+    });
+    if (repeatCount < MAX_REPEAT_FROM_LAST_ROUND) return all;
+    const fresh = all.filter((p) => !previous.has(arithSignature(p)));
+    return fresh.length > 0 ? fresh : all;
   };
+
+  // 错题再出：只考虑本级别题库里有的错题
+  let retrySlot = -1;
+  let retryOp: ArithPair['op'] | undefined;
+  let retryExclude: string | undefined;
+  const missedInLevel = (previousRound?.missed ?? []).filter((sig) =>
+    opsWithPairs.some((op) => pools[op].some((p) => arithSignature(p) === sig)),
+  );
+  if (missedInLevel.length > 0 && count >= 4) {
+    const sig = pickRandom(missedInLevel, rng);
+    const op = sig.startsWith('add:') ? 'add' : 'sub';
+    if (pools[op].some((p) => arithSignature(p) !== sig)) {
+      retrySlot = 1 + Math.floor(rng() * 3); // 第 2~4 题（下标 1~3）
+      retryOp = op;
+      retryExclude = sig;
+    }
+  }
+
+  const pairs: ArithPair[] = new Array(count);
+  const take = (idx: number, pair: ArithPair) => {
+    const sig = arithSignature(pair);
+    used.add(sig);
+    if (previous.has(sig)) repeatCount += 1;
+    pairs[idx] = pair;
+  };
+
+  // 先放错题再出的那一道，保证它一定有位置
+  if (retrySlot >= 0 && retryOp) {
+    take(retrySlot, pickRandom(candidatesFor(retryOp, retryExclude), rng));
+  }
+
+  for (let i = 0; i < count; i++) {
+    if (pairs[i]) continue;
+    let op: ArithPair['op'] =
+      opsWithPairs.length > 1 ? (rng() < 0.5 ? 'add' : 'sub') : opsWithPairs[0];
+    let candidates = candidatesFor(op);
+    if (candidates.length === 0 && opsWithPairs.length > 1) {
+      op = op === 'add' ? 'sub' : 'add';
+      candidates = candidatesFor(op);
+    }
+    if (candidates.length === 0) {
+      throw new Error(`generateArithRound: level ${lvl} has too few distinct questions`);
+    }
+    take(i, pickRandom(candidates, rng));
+  }
+
+  let prevItem: string | undefined;
+  return pairs.map((pair) => {
+    const choices = itemIds.length > 1 ? itemIds.filter((id) => id !== prevItem) : itemIds;
+    const itemId = pickRandom(choices, rng);
+    prevItem = itemId;
+    return buildQuestion(lvl, pair, itemId, rng);
+  });
 }

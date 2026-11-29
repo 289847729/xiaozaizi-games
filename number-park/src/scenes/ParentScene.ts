@@ -5,6 +5,10 @@ import type { ProgressStore } from '../core/ProgressStore';
 import type { GameId } from '../games/types';
 import { BigButton } from '../ui/BigButton';
 
+/** 家长页每行高度与行距。 */
+const ROW_HEIGHT = 180;
+const ROW_STEP = ROW_HEIGHT + 20;
+
 /** 家长页数据：从哪个场景进入，关闭时就回哪里。 */
 export interface ParentSceneData {
   returnTo?: string;
@@ -67,13 +71,14 @@ export class ParentScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // 手动调整级别：每个已上线玩法一行
-    const rowStartY = py - panelH / 2 + 210;
+    // M3.2 审核：每行高 ROW_HEIGHT（≥ 170px），140px 的按钮在行内垂直居中，行与说明文字不重叠
+    const rowStartY = py - panelH / 2 + 170 + ROW_HEIGHT / 2;
     ENABLED_GAMES.forEach((gameId, idx) => {
-      this.createLevelRow(gameId, px, rowStartY + idx * 150);
+      this.createLevelRow(gameId, px, rowStartY + idx * ROW_STEP);
     });
 
     // 背景音乐开关
-    this.createBgmToggle(px, rowStartY + ENABLED_GAMES.length * 150 + 20);
+    this.createBgmToggle(px, rowStartY + ENABLED_GAMES.length * ROW_STEP);
 
     // 关闭按钮
     this.closeButton = new BigButton(this, {
@@ -104,7 +109,7 @@ export class ParentScene extends Phaser.Scene {
 
     const rowBg = this.add.graphics();
     rowBg.fillStyle(0xf1f5f9, 1);
-    rowBg.fillRoundedRect(cx - 520, y - 60, 1040, 120, 24);
+    rowBg.fillRoundedRect(cx - 520, y - ROW_HEIGHT / 2, 1040, ROW_HEIGHT, 24);
 
     this.add
       .text(cx - 480, y, this.getGameName(gameId), {
@@ -157,7 +162,7 @@ export class ParentScene extends Phaser.Scene {
 
     const rowBg = this.add.graphics();
     rowBg.fillStyle(0xf1f5f9, 1);
-    rowBg.fillRoundedRect(cx - 520, y - 60, 1040, 120, 24);
+    rowBg.fillRoundedRect(cx - 520, y - ROW_HEIGHT / 2, 1040, ROW_HEIGHT, 24);
 
     this.add
       .text(cx - 480, y, '背景音乐', {

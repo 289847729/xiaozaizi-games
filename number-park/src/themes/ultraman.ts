@@ -27,4 +27,5 @@ export const ultramanTheme: ThemeConfig = {
     intro: 'nav.theme.ultraman',
     praise: ['praise.ultraman.1', 'praise.ultraman.2', 'praise.ultraman.3'],
   },
+  effects: 'ultraman',
 };

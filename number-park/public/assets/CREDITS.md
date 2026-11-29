@@ -35,7 +35,7 @@
   - 来源：https://incompetech.com/music/royalty-free/Carefree
   - 授权：**Creative Commons BY 4.0**（https://creativecommons.org/licenses/by/4.0/）
   - 署名要求：已在本文档及 README 中注明作者与来源；游戏仅本地使用、不公开分发。
-  - 文件未经修改（原始 mp3，3:25，256 kbps）。
+  - 仅重新编码为 128 kbps mp3（3:25），内容未作其他修改。
 - **奖励页庆祝小曲**（`music-celebrate.ogg`，每局结束播放一次，3.8 秒）：
   - 曲目：*Win Jingle*（fretless 版）
   - 作者：Fupi

@@ -176,6 +176,32 @@ export class NumberCard extends Phaser.GameObjects.Container {
     return this.setState(glow ? 'glow' : 'normal');
   }
 
+  /** §8.5.1 共同部分：答对时卡片放大并发金光（光圈静止，不闪烁）。 */
+  celebrate(): this {
+    this.setState('selected');
+    this.glowRing.setAlpha(1).setVisible(true);
+    this.scene.tweens.add({
+      targets: this,
+      scale: 1.15,
+      duration: 180,
+      ease: 'Back.easeOut',
+    });
+    return this;
+  }
+
+  /** §5.3“正确卡再闪一下”：放大再缩回一次（只改大小，不做亮度闪烁）。 */
+  pulse(): this {
+    this.scene.tweens.add({
+      targets: this,
+      scale: { from: 1, to: 1.14 },
+      duration: 180,
+      yoyo: true,
+      ease: 'Sine.easeInOut',
+      onComplete: () => this.setScale(1),
+    });
+    return this;
+  }
+
   shake(): this {
     this.scene.tweens.killTweensOf(this);
     this.x = this.baseX;

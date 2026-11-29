@@ -8,6 +8,10 @@ export const QUESTIONS_PER_ROUND = 5;
 export const HOVER_SPEAK_DELAY_MS = 300;
 export const REWARD_BUTTON_DELAY_MS = 3000;
 export const SYMBOL_INTRO_MAX_COUNT = 3;
+/** §4.1.1：和上一关最多有几道相同的算式。 */
+export const MAX_REPEAT_FROM_LAST_ROUND = 2;
+/** §6.3 / M3.2：答对后进入下一题的硬上限（毫秒）。 */
+export const ADVANCE_GUARD_MS = 9000;
 
 /** §1.2 硬性规则：点击目标 ≥ 140×140，相邻间距 ≥ 40px */
 export const MIN_HIT_SIZE = 140;
@@ -35,9 +39,12 @@ export const MUSIC_CONFIG = {
   celebrateFile: 'audio/common/music-celebrate.ogg',
 } as const;
 
+/** §5.2（v2.2）：按整关判定升降级，一关中途不改变级别。 */
 export const DIFFICULTY_CONFIG = {
-  streakToLevelUp: 4,
-  streakToLevelDown: 2,
+  /** 一关一次答对的题数达到此值（5 颗金星）→ 下一关 N + 1。 */
+  levelUpFirstTry: 5,
+  /** 一关一次答对的题数 ≤ 此值 → 下一次悄悄降一关。 */
+  levelDownMaxFirstTry: 2,
   maxLevels: {
     arith: 4,
     compare: 4,

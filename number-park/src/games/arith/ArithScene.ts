@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  ADVANCE_GUARD_MS,
   FONT_NUMBER,
   FONT_UI,
   MUSIC_CONFIG,
@@ -12,6 +13,9 @@ import type { DifficultyEngine } from '../../core/DifficultyEngine';
 import { Feedback } from '../../core/Feedback';
 import type { ProgressStore, SymbolKey } from '../../core/ProgressStore';
 import type { ThemeRegistry } from '../../core/ThemeRegistry';
+import { playCorrectCommon } from '../../effects/common';
+import { createThemeEffects, type ThemeEffects } from '../../effects';
+import type { RewardSceneData } from '../../scenes/RewardScene';
 import type { ThemeConfig, ThemeId } from '../../themes/types';
 import { BigButton } from '../../ui/BigButton';
 import { NumberCard } from '../../ui/NumberCard';
@@ -23,17 +27,27 @@ import {
 import { CountingDemo } from '../shared/CountingDemo';
 import { TenFrame, computeTenFrameLayout } from '../shared/TenFrame';
 import type { ArithQuestion } from '../types';
-import { generateArithQuestion } from './generator';
+import { arithSignature, generateArithRound } from './generator';
 
 export interface ArithSceneData {
   themeId?: ThemeId;
   forceLevel?: number;
   forceQuestion?: ArithQuestion;
+  /** §5.2：升级后进入下一关时播放“第 N 关，开始！”。 */
+  announceLevel?: boolean;
 }
 
-const MAX_M3_LEVEL = 4;
+/** 顶部星位状态：空、当前题、金星（一次答对）、灰星（答错过）。 */
+export type StarSlotState = 'empty' | 'current' | 'gold' | 'gray';
 
-/** 加减法玩法场景（M3 实现 L1~L4）：有图与十格框画面、符号介绍、悬停读数字、第 2 次答错示范。 */
+const STAR_STYLE: Record<StarSlotState, { fill: number; stroke: number; strokeWidth: number; scale: number }> = {
+  empty: { fill: 0xf8fafc, stroke: 0xcbd5e1, strokeWidth: 3, scale: 0.95 },
+  current: { fill: 0xfef9c3, stroke: 0xf59e0b, strokeWidth: 4, scale: 1.12 },
+  gold: { fill: 0xffca28, stroke: 0xf59e0b, strokeWidth: 3, scale: 1 },
+  gray: { fill: 0x9ca3af, stroke: 0x6b7280, strokeWidth: 3, scale: 1 },
+};
+
+/** 加减法玩法场景（L1~L4）：防猜题、第 1 次答错就讲解、金灰星、整关升降级、主题庆祝特效。 */
 export class ArithScene extends Phaser.Scene {
   public currentQuestion?: ArithQuestion;
   public questionIndex = 0;
@@ -53,12 +67,19 @@ export class ArithScene extends Phaser.Scene {
   public tenFrameBottomGroup?: ItemGroup;
   public homeButton?: BigButton;
   public speakerButton?: BigButton;
+  /** 本关 5 道题（一次生成）。 */
+  public roundQuestions: ArithQuestion[] = [];
+  /** 每题结果：true = 一次答对（金星），false = 答错过（灰星），null = 还没做。 */
+  public results: (boolean | null)[] = [];
+  public starStates: StarSlotState[] = [];
+  public levelLabel?: Phaser.GameObjects.Text;
+  public comboPlayed = false;
 
   private theme!: ThemeConfig;
   private difficulty!: DifficultyEngine;
   private progress!: ProgressStore;
+  private effects!: ThemeEffects;
   private mascot!: Phaser.GameObjects.Image;
-  private levelBadgeText?: Phaser.GameObjects.Text;
   private progressStars: Phaser.GameObjects.Star[] = [];
   private questionLayer?: Phaser.GameObjects.Container;
   private eqTexts?: {
@@ -71,7 +92,6 @@ export class ArithScene extends Phaser.Scene {
   private symbolRing?: Phaser.GameObjects.Graphics;
   private answeredCurrent = false;
   private questionToken = 0;
-  private forceLevel?: number;
   private forceQuestion?: ArithQuestion;
   private questionTimers: Phaser.Time.TimerEvent[] = [];
   private advanceGuardTimer?: Phaser.Time.TimerEvent;
@@ -86,7 +106,6 @@ export class ArithScene extends Phaser.Scene {
     this.progress = this.game.registry.get(REGISTRY_KEYS.PROGRESS) as ProgressStore;
     this.theme = (data?.themeId && themes.getTheme(data.themeId)) || themes.getDefaultTheme();
 
-    this.forceLevel = data?.forceLevel;
     this.forceQuestion = data?.forceQuestion;
     this.questionIndex = 0;
     this.optionCards = [];
@@ -98,18 +117,40 @@ export class ArithScene extends Phaser.Scene {
     this.introState = 'idle';
     this.activeIntroSymbol = null;
     this.questionToken = 0;
+    this.comboPlayed = false;
 
-    // §6.3：上一页（奖励页表扬等）可能还有语音在播；进入新场景前先停掉并清空记录，
+    // §6.3：上一页（奖励页语音等）可能还有语音在播；进入新场景前先停掉并清空记录，
     // 避免它被本题的动作语音“打断”而污染本场景的无切断断言。
     const audio = AudioManager.get(this);
     audio.stopVoice();
     audio.clearInterruptedKeys();
 
+    // §5.2：一关中途不改变级别
+    const maxLevel = this.difficulty.getMaxLevel('arith');
+    const clampLevel = (n: number) => Math.min(maxLevel, Math.max(1, Math.floor(n)));
+    if (this.forceQuestion) {
+      this.level = clampLevel(this.forceQuestion.level);
+    } else if (data?.forceLevel !== undefined) {
+      this.level = clampLevel(data.forceLevel);
+    } else {
+      this.level = this.difficulty.getLevel('arith');
+    }
+
+    // §4.1.1：一关 5 道题一次生成（去重、和上一关重复 ≤ 2、错题再出）
+    const itemIds = this.theme.items.map((item) => item.id);
+    this.roundQuestions = generateArithRound(this.level, itemIds, Math.random, {
+      signatures: this.progress.getLastRound('arith'),
+      missed: this.progress.getMissedLastRound('arith'),
+    });
+    if (this.forceQuestion) this.roundQuestions[0] = this.forceQuestion;
+    this.results = this.roundQuestions.map(() => null);
+    this.starStates = this.roundQuestions.map(() => 'empty');
+
     const { width, height } = this.scale;
     this.add.image(width / 2, height / 2, `${this.theme.id}-bg`).setDisplaySize(width, height);
 
     // §6.4：进入做题页面 500ms 内淡出背景音乐，做题全程不放
-    AudioManager.get(this).fadeOutMenuBgm(this, MUSIC_CONFIG.menuBgmFadeOutMs);
+    audio.fadeOutMenuBgm(this, MUSIC_CONFIG.menuBgmFadeOutMs);
 
     this.createTopBar(width);
     this.mascot = this.add
@@ -117,28 +158,25 @@ export class ArithScene extends Phaser.Scene {
       .setDisplaySize(210, 210)
       .setDepth(20);
 
+    this.effects = createThemeEffects({
+      theme: this.theme,
+      mascot: this.mascot,
+      getRoundItemIds: () => Array.from(new Set(this.roundQuestions.map((q) => q.itemId))),
+    });
+
     this.questionLayer = this.add.container(0, 0).setDepth(10);
 
     this.events.once('shutdown', () => this.cleanupTimersAndAudio());
     this.events.once('destroy', () => this.cleanupTimersAndAudio());
 
-    let leveledUp = false;
-    if (this.forceQuestion) {
-      this.level = Math.min(MAX_M3_LEVEL, Math.max(1, this.forceQuestion.level));
-    } else if (this.forceLevel !== undefined) {
-      this.level = Math.min(MAX_M3_LEVEL, Math.max(1, Math.floor(this.forceLevel)));
-    } else {
-      const round = this.difficulty.onRoundStart('arith');
-      this.level = Math.min(MAX_M3_LEVEL, Math.max(1, round.level));
-      leveledUp = round.leveledUp;
-    }
-
-    if (leveledUp) {
-      Feedback.playLevelUp(this, this.theme, this.mascot);
-      this.scheduleQuestionTimer(950, () => this.startCurrentQuestion());
+    if (data?.announceLevel) {
+      // §5.2：升级后进入下一关的开头播放“第 N 关，开始！”，说完再出第一题
+      const timer = playVoiceWithFallback(this, audio, `level.start.${this.level}`, () => {
+        this.scheduleQuestionTimer(200, () => this.startCurrentQuestion());
+      });
+      this.questionTimers.push(timer);
     } else {
       // §M3.1：create() 执行期间场景状态是 CREATING，scene.isActive() 仍为 false，
-      // 直接启动首题会被 presentQuestionSequence 的守卫拦下导致流程卡死。
       // 延迟到下一帧（场景进入 RUNNING 之后）再启动首题。
       this.scheduleQuestionTimer(1, () => this.startCurrentQuestion());
     }
@@ -171,34 +209,31 @@ export class ArithScene extends Phaser.Scene {
     homeBtn.setDepth(30);
     this.homeButton = homeBtn;
 
+    // 顶部：“第 N 关” + 5 个星位
+    const cx = width / 2;
     const barBg = this.add.graphics().setDepth(25);
     barBg.fillStyle(0xffffff, 0.92);
-    barBg.fillRoundedRect(width / 2 - 260, 48, 520, 96, 48);
+    barBg.fillRoundedRect(cx - 350, 48, 700, 96, 48);
     barBg.lineStyle(5, 0x90caf9, 1);
-    barBg.strokeRoundedRect(width / 2 - 260, 48, 520, 96, 48);
+    barBg.strokeRoundedRect(cx - 350, 48, 700, 96, 48);
 
-    const starStartX = width / 2 - 165;
-    const starStep = 72;
-    for (let i = 0; i < QUESTIONS_PER_ROUND; i++) {
-      const star = this.add
-        .star(starStartX + i * starStep, 96, 5, 13, 27, 0xe2e8f0)
-        .setStrokeStyle(3, 0xcbd5e1)
-        .setDepth(26);
-      this.progressStars.push(star);
-    }
-
-    const lvlBg = this.add.graphics().setDepth(26);
-    lvlBg.fillStyle(0xe0f2fe, 1);
-    lvlBg.fillRoundedRect(width / 2 + 165, 68, 72, 56, 28);
-    this.levelBadgeText = this.add
-      .text(width / 2 + 201, 96, 'L1', {
-        fontFamily: FONT_NUMBER,
-        fontSize: '30px',
+    this.levelLabel = this.add
+      .text(cx - 232, 96, `第 ${this.level} 关`, {
+        fontFamily: FONT_UI,
+        fontSize: '40px',
         fontStyle: 'bold',
         color: '#0369a1',
       })
       .setOrigin(0.5)
       .setDepth(27);
+
+    const starStartX = cx - 100;
+    const starStep = 74;
+    for (let i = 0; i < QUESTIONS_PER_ROUND; i++) {
+      const star = this.add.star(starStartX + i * starStep, 96, 5, 13, 27, 0xffffff).setDepth(26);
+      this.progressStars.push(star);
+    }
+    this.refreshStars();
 
     const speakerBtn = new BigButton(this, {
       x: width - 125,
@@ -211,7 +246,8 @@ export class ArithScene extends Phaser.Scene {
       borderColor: 0xff9f1c,
       borderWidth: 6,
       onClick: () => {
-        if (this.demoState === 'running' || this.introState === 'running') return;
+        // 重听题目：数字卡出来以后才响应（出来之前题目本来就正在读），讲解期间不响应
+        if (!this.readyForAnswer || this.demoState === 'running' || this.introState === 'running') return;
         this.speakCurrentEquation();
       },
     });
@@ -242,24 +278,16 @@ export class ArithScene extends Phaser.Scene {
     // §6.3：每题开始时清零「被打断语音」记录，方便断言题目呈现期间没有自动语音被切断
     AudioManager.get(this).clearInterruptedKeys();
 
-    const itemIds = this.theme.items.map((item) => item.id);
-    const question =
-      this.questionIndex === 0 && this.forceQuestion
-        ? this.forceQuestion
-        : generateArithQuestion(this.level, itemIds);
-
+    const question = this.roundQuestions[this.questionIndex];
     this.currentQuestion = question;
-    this.level = Math.min(MAX_M3_LEVEL, Math.max(1, question.level));
     this.wrongCount = 0;
     this.countedCount = 0;
     this.demoState = 'idle';
     this.introState = 'idle';
     this.activeIntroSymbol = null;
-    this.answeredCurrent = false;
-    this.readyForAnswer = false;
     this.mascot.setTexture(`${this.theme.id}-mascot-idle`);
-    this.levelBadgeText?.setText(`L${this.level}`);
-    this.updateProgressStarHighlight();
+    this.starStates[this.questionIndex] = 'current';
+    this.refreshStars();
 
     this.presentQuestionSequence(question, token);
   }
@@ -307,9 +335,13 @@ export class ArithScene extends Phaser.Scene {
 
       this.runSymbolIntroIfNeeded(q, token, () => {
         if (!this.scene.isActive() || token !== this.questionToken) return;
-        this.showOptionCards();
-        this.readyForAnswer = true;
-        this.speakCurrentEquation();
+        // v2.2 防猜题（§4.1.3 第 4 步）：题目语音播完后数字卡才弹出来，弹出后才能点
+        const timer = playVoiceWithFallback(this, audio, this.getEquationAudioKey(q), () => {
+          if (!this.scene.isActive() || token !== this.questionToken) return;
+          this.showOptionCards();
+          this.readyForAnswer = true;
+        });
+        this.questionTimers.push(timer);
       });
     };
 
@@ -623,6 +655,7 @@ export class ArithScene extends Phaser.Scene {
     });
   }
 
+
   private handleOptionSelect(value: number, card: NumberCard): void {
     if (
       !this.currentQuestion ||
@@ -634,121 +667,170 @@ export class ArithScene extends Phaser.Scene {
     }
 
     const q = this.currentQuestion;
-    const audio = AudioManager.get(this);
-
     if (value === q.answer) {
-      this.answeredCurrent = true;
-      this.readyForAnswer = false;
-      this.clearQuestionTimers();
-
-      card.setState('selected');
-      this.optionCards.forEach((c) => {
-        if (c !== card && c.input) c.input.enabled = false;
-      });
-
-      if (this.eqTexts) {
-        this.eqTexts.ans.setText(String(q.answer)).setColor('#16a34a');
-        this.tweens.add({
-          targets: this.eqTexts.ans,
-          scale: 1.24,
-          duration: 150,
-          yoyo: true,
-          ease: 'Back.easeOut',
-        });
-      }
-
-      const firstTry = this.wrongCount === 0;
-      if (!this.forceQuestion) {
-        this.difficulty.recordAnswer('arith', firstTry);
-      }
-
-      this.progressStars[this.questionIndex]
-        ?.setFillStyle(0xffca28)
-        .setStrokeStyle(3, 0xf59e0b)
-        .setScale(1.18);
-
-      // §1.2：<200ms 内出现音效、角色欢呼、星星与完整算式答案语音+表扬
-      audio.playSfx('sfx.correct');
-      this.mascot.setTexture(`${this.theme.id}-mascot-happy`);
-      this.tweens.add({
-        targets: this.mascot,
-        y: this.mascot.y - 28,
-        duration: 180,
-        yoyo: true,
-        repeat: 1,
-        ease: 'Sine.easeOut',
-        onComplete: () => {
-          if (this.mascot.scene) this.mascot.setTexture(`${this.theme.id}-mascot-idle`);
-        },
-      });
-      Feedback.spawnCelebrationStars(this, card.x, card.y - 120);
-
-      const praiseList = this.theme.voice.praise;
-      const praiseKey =
-        praiseList.length > 0
-          ? praiseList[Math.floor(Math.random() * praiseList.length)]
-          : 'praise.common.1';
-
-      const fallbackTimer = playSequenceWithFallback(
-        this,
-        audio,
-        [this.getAnswerAudioKey(q), praiseKey],
-        () => {
-          this.scheduleQuestionTimer(350, () => this.advanceToNextQuestion());
-        },
-      );
-      this.questionTimers.push(fallbackTimer);
-      // 硬上限：无论语音回调是否到达，最多再等 9 秒一定进入下一题（避免极端情况下流程卡死）
-      this.advanceGuardTimer?.remove(false);
-      this.advanceGuardTimer = this.time.delayedCall(9000, () => {
-        if (this.answeredCurrent && this.currentQuestion === q && this.scene.isActive()) {
-          this.advanceToNextQuestion();
-        }
-      });
+      this.handleCorrect(q, card);
       return;
     }
 
     // 答错处理（§5.3：无惩罚、无红叉）
     this.wrongCount += 1;
-    if (this.wrongCount === 1) {
-      Feedback.playWrongFirst({
-        scene: this,
-        theme: this.theme,
-        card,
-        mascot: this.mascot,
-      });
+    const correctCard = this.optionCards.find((c) => c.value === q.answer);
+
+    if (this.demoState === 'done') {
+      // 讲解后再点错：不再重复讲解
+      Feedback.playWrongAgain({ scene: this, card, correctCard });
       return;
     }
 
-    // 第 2 次答错：进入示范
+    // 第 1 次答错：所有数字卡暂时不能点，说“我们一起来看看”后立即讲解
+    const audio = AudioManager.get(this);
     this.demoState = 'running';
-    card.shake();
-    card.setDisabled(true);
-    this.mascot.setTexture(`${this.theme.id}-mascot-think`);
-    audio.setHoverBlocked(true);
-
-    const correctCard = this.optionCards.find((c) => c.value === q.answer);
     this.optionCards.forEach((c) => {
       if (c.input) c.input.enabled = false;
     });
+    audio.setHoverBlocked(true);
 
-    Feedback.playWrongSecond({
+    const timer = Feedback.playWrongFirst({
       scene: this,
-      correctCard,
-      runDemo: (done) =>
+      theme: this.theme,
+      card,
+      mascot: this.mascot,
+      onVoiceDone: () => {
+        if (!this.scene.isActive() || this.currentQuestion !== q) return;
         this.runArithDemo(q, () => {
           if (!this.scene.isActive() || this.currentQuestion !== q) {
             audio.setHoverBlocked(false);
             return;
           }
-          if (correctCard?.input) {
-            correctCard.input.enabled = true;
-          }
+          // 讲解结束：点错的卡变淡，正确卡发光，其余卡恢复可点
+          this.optionCards.forEach((c) => {
+            if (c === card) c.setDisabled(true);
+            else if (c === correctCard) c.setGlow(true);
+            else c.setDisabled(false);
+          });
           this.demoState = 'done';
           audio.setHoverBlocked(false);
-          done();
-        }),
+        });
+      },
     });
+    this.questionTimers.push(timer);
+  }
+
+  private handleCorrect(q: ArithQuestion, card: NumberCard): void {
+    const audio = AudioManager.get(this);
+    const idx = this.questionIndex;
+    this.answeredCurrent = true;
+    this.readyForAnswer = false;
+    this.clearQuestionTimers();
+    this.optionCards.forEach((c) => {
+      if (c !== card && c.input) c.input.enabled = false;
+    });
+
+    const firstTry = this.wrongCount === 0;
+    this.results[idx] = firstTry;
+    if (!this.forceQuestion || q !== this.forceQuestion) {
+      this.difficulty.recordAnswer('arith', this.level, firstTry);
+    }
+
+    // “?”变成绿色答案
+    if (this.eqTexts) {
+      this.eqTexts.ans.setText(String(q.answer)).setColor('#16a34a');
+      this.tweens.add({
+        targets: this.eqTexts.ans,
+        scale: 1.24,
+        duration: 150,
+        yoyo: true,
+        ease: 'Back.easeOut',
+      });
+    }
+
+    let voiceDone = false;
+    let effectsDone = false;
+    let advanced = false;
+    const maybeAdvance = () => {
+      if (advanced || !voiceDone || !effectsDone) return;
+      advanced = true;
+      this.scheduleQuestionTimer(350, () => this.advanceToNextQuestion());
+    };
+
+    let voiceKeys: string[];
+    if (firstTry) {
+      // §1.2 / §8.5：200ms 内音效、主角欢呼、共同部分 + 主题答对特效；特效和答案语音同时开始
+      audio.playSfx('sfx.correct');
+      const star = this.progressStars[idx];
+      const effectPromises: Promise<void>[] = [
+        playCorrectCommon({
+          scene: this,
+          theme: this.theme,
+          card,
+          mascot: this.mascot,
+          starTarget: { x: star.x, y: star.y },
+          onStarLanded: () => {
+            this.starStates[idx] = 'gold';
+            this.refreshStars();
+          },
+        }),
+        this.effects.correct(this, card.x, card.y),
+      ];
+
+      // §8.5.1：本关前 3 题都一次答对时，在第 3 题触发一次连对特效（第 5 题交给奖励页的 perfect）
+      const isCombo = idx === 2 && !this.comboPlayed && this.results.slice(0, 3).every((r) => r === true);
+      if (isCombo) {
+        this.comboPlayed = true;
+        effectPromises.push(
+          new Promise<void>((resolve) => {
+            this.time.delayedCall(500, () => {
+              if (!this.scene.isActive()) return resolve();
+              this.effects.combo(this).then(resolve);
+            });
+          }),
+        );
+      }
+      void Promise.all(effectPromises).then(() => {
+        effectsDone = true;
+        maybeAdvance();
+      });
+      voiceKeys = [this.getAnswerAudioKey(q), isCombo ? 'fx.combo' : this.pickPraiseKey()];
+    } else {
+      // §5.3：讲解后点对，答案变绿、主角点头、“对啦！”，不放答对特效；这题在结束时变灰星
+      card.setState('selected');
+      Feedback.nod(this, this.theme, this.mascot);
+      this.starStates[idx] = 'gray';
+      this.refreshStars();
+      effectsDone = true;
+      voiceKeys = ['fb.ok', this.getAnswerAudioKey(q)];
+    }
+
+    const timer = playSequenceWithFallback(this, audio, voiceKeys, () => {
+      voiceDone = true;
+      maybeAdvance();
+    });
+    this.questionTimers.push(timer);
+
+    // §6.3 推进兜底：无论语音回调和特效是否到达，最多 9 秒一定进入下一题；触发时输出状态并计数
+    this.advanceGuardTimer?.remove(false);
+    this.advanceGuardTimer = this.time.delayedCall(ADVANCE_GUARD_MS, () => {
+      if (this.answeredCurrent && this.currentQuestion === q && this.scene.isActive()) {
+        audio.advanceGuardFiredCount += 1;
+        console.warn('[ArithScene] advance guard fired', {
+          questionIndex: this.questionIndex,
+          answeredCurrent: this.answeredCurrent,
+          questionTimers: this.questionTimers.length,
+          currentVoiceKey: audio.getCurrentVoiceKey(),
+          voiceDone,
+          effectsDone,
+          advanceGuardFiredCount: audio.advanceGuardFiredCount,
+        });
+        this.advanceToNextQuestion();
+      }
+    });
+  }
+
+  private pickPraiseKey(): string {
+    const praiseList = this.theme.voice.praise;
+    return praiseList.length > 0
+      ? praiseList[Math.floor(Math.random() * praiseList.length)]
+      : 'praise.common.1';
   }
 
   private runArithDemo(q: ArithQuestion, done: () => void): void {
@@ -796,26 +878,37 @@ export class ArithScene extends Phaser.Scene {
     done();
   }
 
+
   private advanceToNextQuestion(): void {
     if (!this.scene.isActive()) return;
     this.advanceGuardTimer?.remove(false);
     this.advanceGuardTimer = undefined;
-    if (this.questionIndex + 1 >= QUESTIONS_PER_ROUND) {
-      this.scene.start(SCENE_KEYS.REWARD, {
-        themeId: this.theme.id,
-        gameId: 'arith',
-        starsEarned: QUESTIONS_PER_ROUND,
-      });
+    if (this.questionIndex + 1 >= this.roundQuestions.length) {
+      this.finishRound();
       return;
     }
-
     this.questionIndex += 1;
-    if (this.forceLevel === undefined && !this.forceQuestion) {
-      this.level = Math.min(MAX_M3_LEVEL, Math.max(1, this.difficulty.getLevel('arith')));
-    } else if (this.forceQuestion) {
-      this.forceQuestion = undefined;
-    }
     this.startCurrentQuestion();
+  }
+
+  /** 一关结束：记下本关题目（去重、错题再出用），按 §5.2 整关升降级，进入奖励页。 */
+  private finishRound(): void {
+    const firstTryCount = this.results.filter((r) => r === true).length;
+    this.progress.setRoundRecord(
+      'arith',
+      this.roundQuestions.map(arithSignature),
+      this.roundQuestions.filter((_, i) => this.results[i] === false).map(arithSignature),
+    );
+    const round = this.difficulty.onRoundEnd('arith', this.level, firstTryCount);
+    const data: RewardSceneData = {
+      themeId: this.theme.id,
+      gameId: 'arith',
+      results: this.results.map((r) => r === true),
+      level: round.level,
+      nextLevel: round.nextLevel,
+      atMaxLevel: round.level >= this.difficulty.getMaxLevel('arith'),
+    };
+    this.scene.start(SCENE_KEYS.REWARD, data);
   }
 
   private getEquationAudioKey(q: ArithQuestion): string {
@@ -826,20 +919,17 @@ export class ArithScene extends Phaser.Scene {
     return `ans.${q.op}.${q.a}.${q.b}`;
   }
 
+
   private speakCurrentEquation(): void {
     if (!this.currentQuestion) return;
     AudioManager.get(this).playVoice(this.getEquationAudioKey(this.currentQuestion));
   }
 
-  private updateProgressStarHighlight(): void {
+  /** 按 starStates 画顶部星位。金星、灰星都不闪不晃。 */
+  private refreshStars(): void {
     this.progressStars.forEach((star, idx) => {
-      if (idx < this.questionIndex) {
-        star.setFillStyle(0xffca28).setStrokeStyle(3, 0xf59e0b).setScale(1);
-      } else if (idx === this.questionIndex) {
-        star.setFillStyle(0xfef08a).setStrokeStyle(4, 0xf59e0b).setScale(1.12);
-      } else {
-        star.setFillStyle(0xe2e8f0).setStrokeStyle(3, 0xcbd5e1).setScale(0.95);
-      }
+      const style = STAR_STYLE[this.starStates[idx] ?? 'empty'];
+      star.setFillStyle(style.fill).setStrokeStyle(style.strokeWidth, style.stroke).setScale(style.scale);
     });
   }
 

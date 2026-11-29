@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { FONT_UI, MUSIC_CONFIG, QUESTIONS_PER_ROUND, REGISTRY_KEYS, REWARD_BUTTON_DELAY_MS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
-import { Feedback } from '../core/Feedback';
 import type { ProgressStore } from '../core/ProgressStore';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
+import { createThemeEffects } from '../effects';
 import type { GameId } from '../games/types';
 import type { ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
@@ -11,14 +11,29 @@ import { BigButton } from '../ui/BigButton';
 export interface RewardSceneData {
   themeId?: ThemeId;
   gameId?: GameId;
-  starsEarned?: number;
-  leveledUp?: boolean;
+  /** 每题是否一次答对（true = 金星，false = 灰星）。 */
+  results?: boolean[];
+  /** 本关级别。 */
+  level?: number;
+  /** 下一关级别（DifficultyEngine 已写入进度）。 */
+  nextLevel?: number;
+  /** 本关已经是最高关。 */
+  atMaxLevel?: boolean;
 }
 
-/** 局末奖励页：主角欢呼、5 颗星依次亮起，3 秒后出现“再玩一次”和“换个游戏”。 */
+export type RewardAction = '下一关' | '再来一关' | '再来一次';
+
+/**
+ * §3（v2.2）奖励页：5 个星位按本关结果依次亮起（金星“叮”一声，灰星静默）。
+ * - 5 颗金星：全对特效 + 庆祝小曲 + “全部答对，你真棒！”，3 秒后出现“下一关”（最高关时“再来一关”）；
+ * - 有灰星：完成特效 + “完成啦！再来一次就能拿到全部金星！”，3 秒后出现“再来一次”。
+ * 累计星星只加金星。
+ */
 export class RewardScene extends Phaser.Scene {
-  public replayButton?: BigButton;
-  public switchButton?: BigButton;
+  public perfect = false;
+  public actionLabel?: RewardAction;
+  public actionButton?: BigButton;
+  public starSlots: Phaser.GameObjects.Star[] = [];
 
   constructor() {
     super(SCENE_KEYS.REWARD);
@@ -29,17 +44,16 @@ export class RewardScene extends Phaser.Scene {
     const themes = this.game.registry.get(REGISTRY_KEYS.THEMES) as ThemeRegistry;
     const store = this.game.registry.get(REGISTRY_KEYS.PROGRESS) as ProgressStore;
     const theme = (data?.themeId && themes.getTheme(data.themeId)) || themes.getDefaultTheme();
-    const starsEarned = Math.min(QUESTIONS_PER_ROUND, Math.max(1, data?.starsEarned ?? QUESTIONS_PER_ROUND));
 
-    store.addStars(starsEarned);
+    const results = Array.from({ length: QUESTIONS_PER_ROUND }, (_, i) => data?.results?.[i] === true);
+    const goldCount = results.filter(Boolean).length;
+    this.perfect = goldCount === QUESTIONS_PER_ROUND;
+    this.actionLabel = undefined;
+    this.actionButton = undefined;
+    this.starSlots = [];
+    store.addStars(goldCount);
 
-    // §6.4：奖励页不放循环音乐，播放一段 3~5 秒庆祝小曲；语音表扬照常
-    const audio = AudioManager.get(this);
-    audio.fadeOutMenuBgm(this);
-    audio.playMusic(MUSIC_CONFIG.celebrateKey);
-    audio.playVoice('praise.common.1');
-
-    this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height);
+    this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height).setDepth(-10);
 
     // 左上角返回首页按钮
     const homeBtn = new BigButton(this, {
@@ -61,9 +75,8 @@ export class RewardScene extends Phaser.Scene {
     house.fillRoundedRect(-30, -6, 60, 46, 8);
     homeBtn.add(house);
 
-    // 表扬标题
     this.add
-      .text(width / 2, 145, '你真棒！', {
+      .text(width / 2, 145, this.perfect ? '全部答对！' : '完成啦！', {
         fontFamily: FONT_UI,
         fontSize: '96px',
         fontStyle: 'bold',
@@ -73,16 +86,16 @@ export class RewardScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // 5 颗星依次亮起
+    // 5 个星位依次亮起：金星“叮”，灰星静默、不闪
     const starSpacing = 150;
     const starStartX = width / 2 - ((QUESTIONS_PER_ROUND - 1) * starSpacing) / 2;
-    for (let i = 0; i < QUESTIONS_PER_ROUND; i++) {
+    results.forEach((gold, i) => {
       const sx = starStartX + i * starSpacing;
-      const sy = 310;
-      const star = this.add.star(sx, sy, 5, 24, 54, 0xd1d5db).setStrokeStyle(5, 0xffffff);
-      if (i < starsEarned) {
-        this.time.delayedCall(260 * (i + 1), () => {
-          if (!this.scene.isActive()) return;
+      const star = this.add.star(sx, 310, 5, 24, 54, 0xf1f5f9).setStrokeStyle(5, 0xffffff);
+      this.starSlots.push(star);
+      this.time.delayedCall(260 * (i + 1), () => {
+        if (!this.scene.isActive()) return;
+        if (gold) {
           star.setFillStyle(0xffca28).setScale(0.3);
           this.tweens.add({
             targets: star,
@@ -92,12 +105,12 @@ export class RewardScene extends Phaser.Scene {
             onComplete: () => star.setScale(1),
           });
           AudioManager.get(this).playSfx('sfx.star');
-          Feedback.spawnCelebrationStars(this, sx, sy);
-        });
-      }
-    }
+        } else {
+          star.setFillStyle(0x9ca3af);
+        }
+      });
+    });
 
-    // 主角欢呼动画
     const mascot = this.add.image(width / 2, 560, `${theme.id}-mascot-happy`).setDisplaySize(270, 270);
     this.tweens.add({
       targets: mascot,
@@ -108,62 +121,58 @@ export class RewardScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    // 3 秒后出现“再玩一次”和“换个游戏”
+    const audio = AudioManager.get(this);
+    audio.fadeOutMenuBgm(this);
+    const effects = createThemeEffects({ theme, mascot });
+    if (this.perfect) {
+      audio.playMusic(MUSIC_CONFIG.celebrateKey);
+      audio.playVoice('reward.perfect');
+      void effects.perfect(this);
+    } else {
+      audio.playVoice('reward.finished');
+      void effects.finished(this);
+    }
+
     this.time.delayedCall(REWARD_BUTTON_DELAY_MS, () => {
       if (!this.scene.isActive()) return;
-      this.showActionButtons(width / 2, 845, theme.id, data?.gameId);
+      const label: RewardAction = this.perfect ? (data?.atMaxLevel ? '再来一关' : '下一关') : '再来一次';
+      this.showActionButton(width / 2, 845, label, theme.id, data?.gameId, label === '下一关');
     });
   }
 
-  private showActionButtons(cx: number, cy: number, themeId: ThemeId, gameId?: GameId): void {
-    const replay = new BigButton(this, {
-      x: cx - 210,
+  private showActionButton(
+    cx: number,
+    cy: number,
+    label: RewardAction,
+    themeId: ThemeId,
+    gameId: GameId | undefined,
+    announceLevel: boolean,
+  ): void {
+    const btn = new BigButton(this, {
+      x: cx,
       y: cy,
-      width: 320,
-      height: 150,
-      radius: 40,
-      fillColor: 0x4ade80,
-      shadowColor: 0x16a34a,
+      width: 380,
+      height: 160,
+      radius: 44,
+      fillColor: label === '再来一次' ? 0x38bdf8 : 0x4ade80,
+      shadowColor: label === '再来一次' ? 0x0284c7 : 0x16a34a,
       borderColor: 0xffffff,
       borderWidth: 6,
-      label: '再玩一次',
-      fontSize: 48,
+      label,
+      fontSize: 56,
       onClick: () => {
-        const target =
-          gameId === 'arith'
-            ? SCENE_KEYS.ARITH
-            : gameId === 'compare'
-              ? SCENE_KEYS.COMPARE
-              : gameId === 'sequence'
-                ? SCENE_KEYS.SEQUENCE
-                : SCENE_KEYS.GAME_SELECT;
+        // 下一关的级别已在一关结束时写入进度；这里只决定是否播“第 N 关，开始！”
+        const target = gameId === 'arith' ? SCENE_KEYS.ARITH : SCENE_KEYS.GAME_SELECT;
         if (this.scene.manager.keys[target]) {
-          this.scene.start(target, { themeId });
+          this.scene.start(target, { themeId, announceLevel });
         } else {
           this.scene.start(SCENE_KEYS.GAME_SELECT, { themeId });
         }
       },
     });
-    replay.setScale(0.2);
-    this.tweens.add({ targets: replay, scale: 1, duration: 260, ease: 'Back.easeOut' });
-    this.replayButton = replay;
-
-    const switchBtn = new BigButton(this, {
-      x: cx + 210,
-      y: cy,
-      width: 320,
-      height: 150,
-      radius: 40,
-      fillColor: 0x38bdf8,
-      shadowColor: 0x0284c7,
-      borderColor: 0xffffff,
-      borderWidth: 6,
-      label: '换个游戏',
-      fontSize: 48,
-      onClick: () => this.scene.start(SCENE_KEYS.GAME_SELECT, { themeId }),
-    });
-    switchBtn.setScale(0.2);
-    this.tweens.add({ targets: switchBtn, scale: 1, duration: 260, ease: 'Back.easeOut' });
-    this.switchButton = switchBtn;
+    btn.setScale(0.2);
+    this.tweens.add({ targets: btn, scale: 1, duration: 260, ease: 'Back.easeOut' });
+    this.actionButton = btn;
+    this.actionLabel = label;
   }
 }

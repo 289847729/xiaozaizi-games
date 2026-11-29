@@ -141,6 +141,8 @@ export class AudioManager {
   public readonly spokenHistory: string[] = [];
   /** §6.3：被后续播放切断的语音 key（诊断用；孩子主动操作打断属正常，测试关注自动语音）。 */
   public readonly interruptedKeys: string[] = [];
+  /** §6.3 / M3.2：答对后 9 秒推进兜底触发的次数；试玩测试断言为 0。 */
+  public advanceGuardFiredCount = 0;
 
   constructor(backend: SoundBackend) {
     this.backend = backend;
@@ -229,6 +231,11 @@ export class AudioManager {
   stopVoice(): void {
     this.hoverBlocked = false;
     this.stopVoiceInternal();
+  }
+
+  /** 当前正在播放的语音 key（没有时为 null）。 */
+  getCurrentVoiceKey(): string | null {
+    return this.currentVoiceKey;
   }
 
   clearInterruptedKeys(): void {

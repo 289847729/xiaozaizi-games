@@ -28,4 +28,5 @@ export const animalsTheme: ThemeConfig = {
     intro: 'nav.theme.animals',
     praise: ['praise.animals.1', 'praise.animals.2', 'praise.animals.3'],
   },
+  effects: 'animals',
 };

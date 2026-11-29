@@ -39,7 +39,13 @@ export interface Progress {
   history: AnswerHistoryEntry[];
   /** §5.1 家长设置；旧数据缺失时补默认值 { bgm: true }。 */
   settings: { bgm: boolean };
+  /** v2.2：上一关的题目签名（如 "add:3:2"），用于去重；旧数据缺失时补 {}。 */
+  lastRound: RoundSignatures;
+  /** v2.2：上一关答错过的题目签名，用于错题再出；旧数据缺失时补 {}。 */
+  missedLastRound: RoundSignatures;
 }
+
+export type RoundSignatures = Partial<Record<GameId, string[]>>;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -76,7 +82,23 @@ export function createDefaultProgress(): Progress {
     symbolIntroCount: defaultSymbolIntroCount(),
     history: [],
     settings: { bgm: true },
+    lastRound: {},
+    missedLastRound: {},
   };
+}
+
+/** 只保留已知玩法下的字符串数组；不合法的部分丢弃，不影响其他字段（星星不会因此清零）。 */
+function parseRoundSignatures(raw: unknown): RoundSignatures {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const src = raw as Record<string, unknown>;
+  const out: RoundSignatures = {};
+  for (const game of VALID_GAMES) {
+    const list = src[game];
+    if (Array.isArray(list)) {
+      out[game] = list.filter((v): v is string => typeof v === 'string');
+    }
+  }
+  return out;
 }
 
 function parseSettings(raw: unknown): { bgm: boolean } {
@@ -156,6 +178,9 @@ function parseProgress(raw: string | null): Progress | null {
 
     const symbolIntroCount = parseSymbolIntroCount(data.symbolIntroCount);
     const settings = parseSettings(data.settings);
+    // v2.2 兼容：旧数据没有这两个字段时补 {}，不整体重置
+    const lastRound = parseRoundSignatures(data.lastRound);
+    const missedLastRound = parseRoundSignatures(data.missedLastRound);
 
     return {
       version: PROGRESS_VERSION,
@@ -165,6 +190,8 @@ function parseProgress(raw: string | null): Progress | null {
       symbolIntroCount,
       history,
       settings,
+      lastRound,
+      missedLastRound,
     };
   } catch {
     return null;
@@ -282,6 +309,21 @@ export class ProgressStore {
 
   setBgmEnabled(enabled: boolean): void {
     this.state.settings.bgm = enabled;
+    this.save();
+  }
+
+  getLastRound(game: GameId): string[] {
+    return [...(this.state.lastRound[game] ?? [])];
+  }
+
+  getMissedLastRound(game: GameId): string[] {
+    return [...(this.state.missedLastRound[game] ?? [])];
+  }
+
+  /** §4.1.1：一关结束时记下本关全部题目和答错过的题目，供下一关去重、错题再出。 */
+  setRoundRecord(game: GameId, signatures: readonly string[], missed: readonly string[]): void {
+    this.state.lastRound[game] = [...signatures];
+    this.state.missedLastRound[game] = [...missed];
     this.save();
   }
 

@@ -90,6 +90,16 @@ function buildManifest() {
   manifest['fb.retry'] = '再想想哦';
   manifest['fb.demo'] = '我们一起数一数吧';
   manifest['fb.levelup'] = '你升级啦！';
+  // v2.2（M3.3）：防猜题讲解、整关规则、奖励页与连对特效语音
+  manifest['fb.look'] = '我们一起来看看';
+  manifest['fb.lookglow'] = '看看发光的那张';
+  manifest['fb.ok'] = '对啦！';
+  manifest['fx.combo'] = '连对三题，太厉害了！';
+  manifest['reward.perfect'] = '全部答对，你真棒！';
+  manifest['reward.finished'] = '完成啦！再来一次就能拿到全部金星！';
+  for (let n = 1; n <= 7; n++) {
+    manifest[`level.start.${n}`] = `第${toZhNumber(n)}关，开始！`;
+  }
 
   manifest['praise.common.1'] = '你真棒！';
   manifest['praise.common.2'] = '太棒了！';

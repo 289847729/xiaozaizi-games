@@ -1,135 +1,58 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { ThemeConfig } from '../themes/types';
 import { AudioManager, playVoiceWithFallback } from './AudioManager';
-
-export interface MascotHandle {
-  setTexture(key: string): unknown;
-  x: number;
-  y: number;
-}
 
 export interface FeedbackCardHandle {
   shake?(): void;
   setDisabled?(disabled: boolean): void;
-  setGlow?(glow: boolean): void;
-  setAlpha?(alpha: number): unknown;
+  pulse?(): void;
 }
 
-export interface CorrectFeedbackOptions {
-  scene: Phaser.Scene;
-  theme: ThemeConfig;
-  mascot?: MascotHandle;
-  burstX?: number;
-  burstY?: number;
-  onComplete?: () => void;
-}
-
-export interface WrongFirstOptions {
-  scene: Phaser.Scene;
-  theme: ThemeConfig;
-  card?: FeedbackCardHandle;
-  mascot?: MascotHandle;
-}
-
-export interface WrongSecondOptions {
-  scene: Phaser.Scene;
-  correctCard?: FeedbackCardHandle;
-  runDemo: (done: () => void) => void;
-}
-
-/** 统一答对、第1次答错、第2次答错示范、升级等反馈流程（全程无红叉与惩罚）。 */
+/**
+ * §5.3 答错处理（全程无红叉、无负面音效、不出现“错误”二字）：
+ * - 第 1 次答错：卡轻轻摇晃，主角换“想一想”图，语音“我们一起来看看”，说完立即讲解；
+ * - 讲解后再点错：卡轻轻摇晃，语音“看看发光的那张”，正确卡再闪一下（放大一次）；
+ * - 讲解后点对：主角点头（答案变绿和语音“对啦！”由场景处理）。
+ */
 export class Feedback {
-  static playCorrect(opts: CorrectFeedbackOptions): void {
-    const { scene, theme, mascot, burstX, burstY, onComplete } = opts;
-    const audio = AudioManager.get(scene);
-
-    audio.playSfx('sfx.correct');
-
-    if (mascot) {
-      mascot.setTexture(`${theme.id}-mascot-happy`);
-      scene.tweens.add({
-        targets: mascot,
-        y: mascot.y - 28,
-        duration: 180,
-        yoyo: true,
-        repeat: 1,
-        ease: 'Sine.easeOut',
-        onComplete: () => mascot.setTexture(`${theme.id}-mascot-idle`),
-      });
-    }
-
-    const cx = burstX ?? scene.scale.width / 2;
-    const cy = burstY ?? scene.scale.height * 0.45;
-    Feedback.spawnCelebrationStars(scene, cx, cy);
-
-    const praiseList = theme.voice.praise;
-    const praiseKey =
-      praiseList.length > 0
-        ? praiseList[Math.floor(Math.random() * praiseList.length)]
-        : 'praise.common.1';
-
-    playVoiceWithFallback(scene, audio, praiseKey, () => onComplete?.());
-  }
-
-  static playWrongFirst(opts: WrongFirstOptions): void {
-    const { scene, theme, card, mascot } = opts;
-    const audio = AudioManager.get(scene);
-
+  /** 第 1 次答错。返回语音兜底计时器，说完调用 onVoiceDone（场景在这里开始讲解）。 */
+  static playWrongFirst(opts: {
+    scene: Phaser.Scene;
+    theme: ThemeConfig;
+    card?: FeedbackCardHandle;
+    mascot?: Phaser.GameObjects.Image;
+    onVoiceDone: () => void;
+  }): Phaser.Time.TimerEvent {
+    const { scene, theme, card, mascot, onVoiceDone } = opts;
     card?.shake?.();
-    card?.setDisabled?.(true);
-
-    if (mascot) {
-      mascot.setTexture(`${theme.id}-mascot-think`);
-    }
-
-    audio.playVoice('fb.retry');
+    mascot?.setTexture(`${theme.id}-mascot-think`);
+    return playVoiceWithFallback(scene, AudioManager.get(scene), 'fb.look', onVoiceDone);
   }
 
-  static playWrongSecond(opts: WrongSecondOptions): void {
-    const { scene, correctCard, runDemo } = opts;
-    const audio = AudioManager.get(scene);
+  /** 讲解后再点错：不再重复讲解。 */
+  static playWrongAgain(opts: { scene: Phaser.Scene; card?: FeedbackCardHandle; correctCard?: FeedbackCardHandle }): void {
+    const { scene, card, correctCard } = opts;
+    card?.shake?.();
+    correctCard?.pulse?.();
+    AudioManager.get(scene).playVoice('fb.lookglow');
+  }
 
-    playVoiceWithFallback(scene, audio, 'fb.demo', () => {
-      runDemo(() => {
-        correctCard?.setGlow?.(true);
-      });
+  /** 讲解后点对：主角点头（不放答对特效）。 */
+  static nod(scene: Phaser.Scene, theme: ThemeConfig, mascot?: Phaser.GameObjects.Image): void {
+    if (!mascot) return;
+    mascot.setTexture(`${theme.id}-mascot-happy`);
+    const baseY = mascot.y;
+    scene.tweens.add({
+      targets: mascot,
+      y: baseY + 14,
+      duration: 160,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        mascot.y = baseY;
+        if (mascot.scene) mascot.setTexture(`${theme.id}-mascot-idle`);
+      },
     });
-  }
-
-  static playLevelUp(scene: Phaser.Scene, theme: ThemeConfig, mascot?: MascotHandle): void {
-    const audio = AudioManager.get(scene);
-    audio.playSfx('sfx.star');
-    if (mascot) {
-      mascot.setTexture(`${theme.id}-mascot-happy`);
-      scene.tweens.add({
-        targets: mascot,
-        y: mascot.y - 36,
-        duration: 220,
-        yoyo: true,
-        repeat: 2,
-      });
-    }
-    audio.playVoice('fb.levelup');
-  }
-
-  static spawnCelebrationStars(scene: Phaser.Scene, x: number, y: number): void {
-    const colors = [0xffd54f, 0xff8a65, 0x81c784, 0x4fc3f7];
-    for (let i = 0; i < 8; i++) {
-      const angle = (Math.PI * 2 * i) / 8;
-      const star = scene.add
-        .star(x, y, 5, 8, 18, colors[i % colors.length])
-        .setDepth(200);
-      scene.tweens.add({
-        targets: star,
-        x: x + Math.cos(angle) * 140,
-        y: y + Math.sin(angle) * 140,
-        alpha: 0,
-        scale: 0.4,
-        angle: 180,
-        duration: 550,
-        ease: 'Cubic.easeOut',
-        onComplete: () => star.destroy(),
-      });
-    }
   }
 }

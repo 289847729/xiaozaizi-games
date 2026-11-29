@@ -1,19 +1,25 @@
 import { DIFFICULTY_CONFIG } from '../config';
 import type { GameId } from '../games/types';
-import type { GameProgress, ProgressStore } from './ProgressStore';
+import type { ProgressStore } from './ProgressStore';
 
-export interface DifficultyAnswerResult {
+export interface RoundEndResult {
+  /** 本关所在级别。 */
   level: number;
-  demoted: boolean;
-  pendingLevelUp: boolean;
-}
-
-export interface RoundStartResult {
+  /** 下一关的级别（已写入进度）。 */
+  nextLevel: number;
+  /** 5 颗金星。 */
+  perfect: boolean;
   leveledUp: boolean;
-  level: number;
+  demoted: boolean;
 }
 
-/** 根据连胜/连错调整难度：局中不升级（留待下一局开始），连错2题局中立即降级。 */
+/**
+ * §5.2（v2.2）按整关升降级：一关中途不改变级别。
+ * - 一关 5 题全部一次答对 → 下一关 N + 1（不超过最高关）；
+ * - 一次答对 ≤ 2 道 → 下一次悄悄降一关（不低于第 1 关）；
+ * - 其他情况留在本关。
+ * streakRight / streakWrong 不再使用，保留在数据里不删。
+ */
 export class DifficultyEngine {
   private readonly store: ProgressStore;
 
@@ -27,79 +33,38 @@ export class DifficultyEngine {
 
   getLevel(game: GameId): number {
     const gp = this.store.getGameProgress(game);
-    return Math.min(Math.max(1, gp.level), this.getMaxLevel(game));
+    return this.clamp(game, gp.level);
   }
 
-  recordAnswer(
-    game: GameId,
-    firstTry: boolean,
-    options?: { usedHint?: boolean },
-  ): DifficultyAnswerResult {
-    const maxLevel = this.getMaxLevel(game);
-    const current = this.store.getGameProgress(game);
-    const levelBefore = Math.min(Math.max(1, current.level), maxLevel);
-
+  /** 记一道题的结果（只更新统计，不改级别）。主动点小灯泡后答对不算一次答对。返回是否记为一次答对（金星）。 */
+  recordAnswer(game: GameId, level: number, firstTry: boolean, options?: { usedHint?: boolean }): boolean {
     const countedAsFirstTry = firstTry && !options?.usedHint;
-    this.store.recordAnswer(game, levelBefore, countedAsFirstTry);
+    this.store.recordAnswer(game, this.clamp(game, level), countedAsFirstTry);
+    return countedAsFirstTry;
+  }
 
-    const next: GameProgress = this.store.getGameProgress(game);
-    next.level = levelBefore;
-    let demoted = false;
-
-    if (options?.usedHint) {
-      // §5.2：主动点小灯泡后答对，不算“一次就对”（streakRight 清零），也不计入 streakWrong
-      next.streakRight = 0;
-    } else if (firstTry) {
-      next.streakWrong = 0;
-      if (next.level < maxLevel) {
-        next.streakRight = Math.min(DIFFICULTY_CONFIG.streakToLevelUp, next.streakRight + 1);
-      } else {
-        next.streakRight = 0;
-      }
-    } else {
-      next.streakRight = 0;
-      next.streakWrong += 1;
-      if (next.streakWrong >= DIFFICULTY_CONFIG.streakToLevelDown) {
-        next.streakWrong = 0;
-        if (next.level > 1) {
-          next.level -= 1;
-          demoted = true;
-        }
-      }
+  /** 一关结束时调用：按本关一次答对的题数决定下一关的级别，并写入进度。 */
+  onRoundEnd(game: GameId, level: number, firstTryCount: number): RoundEndResult {
+    const current = this.clamp(game, level);
+    const maxLevel = this.getMaxLevel(game);
+    const perfect = firstTryCount >= DIFFICULTY_CONFIG.levelUpFirstTry;
+    let nextLevel = current;
+    if (perfect) {
+      nextLevel = Math.min(maxLevel, current + 1);
+    } else if (firstTryCount <= DIFFICULTY_CONFIG.levelDownMaxFirstTry) {
+      nextLevel = Math.max(1, current - 1);
     }
-
-    this.store.updateGameProgress(game, {
-      level: next.level,
-      streakRight: next.streakRight,
-      streakWrong: next.streakWrong,
-    });
-
+    this.store.updateGameProgress(game, { level: nextLevel });
     return {
-      level: next.level,
-      demoted,
-      pendingLevelUp: next.level < maxLevel && next.streakRight >= DIFFICULTY_CONFIG.streakToLevelUp,
+      level: current,
+      nextLevel,
+      perfect,
+      leveledUp: nextLevel > current,
+      demoted: nextLevel < current,
     };
   }
 
-  onRoundStart(game: GameId): RoundStartResult {
-    const maxLevel = this.getMaxLevel(game);
-    const gp = this.store.getGameProgress(game);
-    const clampedLevel = Math.min(Math.max(1, gp.level), maxLevel);
-
-    if (gp.streakRight >= DIFFICULTY_CONFIG.streakToLevelUp && clampedLevel < maxLevel) {
-      const nextLevel = clampedLevel + 1;
-      this.store.updateGameProgress(game, {
-        level: nextLevel,
-        streakRight: 0,
-        streakWrong: 0,
-      });
-      return { leveledUp: true, level: nextLevel };
-    }
-
-    if (clampedLevel !== gp.level) {
-      this.store.updateGameProgress(game, { level: clampedLevel });
-    }
-
-    return { leveledUp: false, level: clampedLevel };
+  private clamp(game: GameId, level: number): number {
+    return Math.min(Math.max(1, Math.floor(level)), this.getMaxLevel(game));
   }
 }

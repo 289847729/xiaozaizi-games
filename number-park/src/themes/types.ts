@@ -1,5 +1,8 @@
 export type ThemeId = 'animals' | 'dinosaurs' | 'vehicles' | 'space' | 'ultraman';
 
+/** v2.2：主题专属庆祝特效，见 §8.5。 */
+export type ThemeEffectsId = 'animals' | 'dinosaurs' | 'vehicles' | 'space' | 'ultraman';
+
 export interface ThemeItem {
   id: string;
   image: string;
@@ -30,4 +33,5 @@ export interface ThemeConfig {
     intro: string;
     praise: string[];
   };
+  effects: ThemeEffectsId;
 }

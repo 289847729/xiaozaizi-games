@@ -26,4 +26,5 @@ export const vehiclesTheme: ThemeConfig = {
     intro: 'nav.theme.vehicles',
     praise: ['praise.vehicles.1', 'praise.vehicles.2', 'praise.vehicles.3'],
   },
+  effects: 'vehicles',
 };
