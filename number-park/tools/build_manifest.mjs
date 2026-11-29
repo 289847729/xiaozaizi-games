@@ -94,6 +94,10 @@ function buildManifest() {
   manifest['fb.look'] = '我们一起来看看';
   manifest['fb.lookglow'] = '看看发光的那张';
   manifest['fb.ok'] = '对啦！';
+  // v2.3（M3.4）：第 1 次答错先明确说“答错了”，三句随机循环
+  manifest['fb.wrong.1'] = '哎呀，答错啦！';
+  manifest['fb.wrong.2'] = '不对哦～';
+  manifest['fb.wrong.3'] = '哎呀，不对哦，没关系！';
   manifest['fx.combo'] = '连对三题，太厉害了！';
   manifest['reward.perfect'] = '全部答对，你真棒！';
   manifest['reward.finished'] = '完成啦！再来一次就能拿到全部金星！';

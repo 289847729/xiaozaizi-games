@@ -672,7 +672,7 @@ export class ArithScene extends Phaser.Scene {
       return;
     }
 
-    // 答错处理（§5.3：无惩罚、无红叉）
+    // 答错处理（§5.3：友好地说出答错了，无惩罚、无红叉）
     this.wrongCount += 1;
     const correctCard = this.optionCards.find((c) => c.value === q.answer);
 
@@ -682,7 +682,7 @@ export class ArithScene extends Phaser.Scene {
       return;
     }
 
-    // 第 1 次答错：所有数字卡暂时不能点，说“我们一起来看看”后立即讲解
+    // 第 1 次答错：所有数字卡暂时不能点，先说“答错了”再说“我们一起来看看”，然后立即讲解
     const audio = AudioManager.get(this);
     this.demoState = 'running';
     this.optionCards.forEach((c) => {

@@ -31,6 +31,10 @@ describe('AudioCompleteness (M3)', () => {
     for (const key of ['fb.look', 'fb.lookglow', 'fb.ok', 'fx.combo', 'reward.perfect', 'reward.finished']) {
       assertAudioExists(manifest, key);
     }
+    // v2.3（M3.4）新增
+    for (const key of ['fb.wrong.1', 'fb.wrong.2', 'fb.wrong.3']) {
+      assertAudioExists(manifest, key);
+    }
     for (let n = 1; n <= 7; n++) {
       assertAudioExists(manifest, `level.start.${n}`);
     }

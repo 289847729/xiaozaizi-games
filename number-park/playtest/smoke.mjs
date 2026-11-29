@@ -250,10 +250,24 @@ export default [
   },
   { name: 'wait 1st wrong feedback', action: 'wait', ms: 150 },
   {
-    name: '§5.3 1st wrong: explanation starts at once ("我们一起来看看"), all cards locked',
+    name: '§5.3 1st wrong: first says "答错了" (fb.wrong.*), all cards locked',
     action: 'expect',
     expect: {
-      expression: `(() => { const s = scene('ArithScene'); const a = game.registry.get('audioManager'); return s.wrongCount === 1 && s.demoState === 'running' && a.spokenHistory.slice(-3).includes('fb.look') && s.optionCards.every((c) => !c.input.enabled); })()`,
+      expression: `(() => { const s = scene('ArithScene'); const a = game.registry.get('audioManager'); window.__wrongKey1 = a.lastSpokenKey; return s.wrongCount === 1 && s.demoState === 'running' && /^fb\\.wrong\\.[123]$/.test(a.lastSpokenKey) && !a.spokenHistory.slice(-3).includes('fb.look') && s.optionCards.every((c) => !c.input.enabled); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: '§5.3 1st wrong: then "我们一起来看看"',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').lastSpokenKey === 'fb.look'`,
+    timeout: 6000,
+  },
+  {
+    name: '§5.3 1st wrong: "答错了" finished uninterrupted, right before "我们一起来看看"',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const a = game.registry.get('audioManager'); const h = a.spokenHistory; return h[h.length - 2] === window.__wrongKey1 && !a.interruptedKeys.includes(window.__wrongKey1) && scene('ArithScene').demoState === 'running'; })()`,
       equals: true,
     },
   },
@@ -311,12 +325,18 @@ export default [
   },
   { name: 'wait wrong-again feedback', action: 'wait', ms: 150 },
   {
-    name: 'wrong again: "看看发光的那张", no second explanation',
+    name: 'wrong again: "再想想哦" first, no second explanation',
     action: 'expect',
     expect: {
-      expression: `(() => { const s = scene('ArithScene'); return s.demoState === 'done' && game.registry.get('audioManager').lastSpokenKey === 'fb.lookglow'; })()`,
+      expression: `(() => { const s = scene('ArithScene'); return s.demoState === 'done' && game.registry.get('audioManager').lastSpokenKey === 'fb.retry'; })()`,
       equals: true,
     },
+  },
+  {
+    name: 'wrong again: then "看看发光的那张"',
+    action: 'waitFor',
+    expression: `(() => { const a = game.registry.get('audioManager'); return a.lastSpokenKey === 'fb.lookglow' && !a.interruptedKeys.includes('fb.retry'); })()`,
+    timeout: 4000,
   },
   {
     name: 'click the glowing correct card 5',
@@ -575,6 +595,14 @@ export default [
     name: 'mixed round Q4: answer wrong first',
     action: 'eval',
     code: `const s = scene('ArithScene'); const t = s.optionCards.find((c) => c.value !== s.currentQuestion.answer); t.emit('pointerdown'); t.emit('pointerup');`,
+  },
+  {
+    name: 'Q4 wrong: "答错了" differs from the previous one (random cycle)',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const k = game.registry.get('audioManager').lastSpokenKey; return /^fb\\.wrong\\.[123]$/.test(k) && k !== window.__wrongKey1; })()`,
+      equals: true,
+    },
   },
   {
     name: 'Q4 explanation finishes',
