@@ -13,26 +13,28 @@ export interface RewardSceneData {
   gameId?: GameId;
   /** 每题是否一次答对（true = 金星，false = 灰星）。 */
   results?: boolean[];
-  /** 本关级别。 */
+  /** 本关关卡号。 */
   level?: number;
-  /** 下一关级别（DifficultyEngine 已写入进度）。 */
-  nextLevel?: number;
-  /** 本关已经是最高关。 */
-  atMaxLevel?: boolean;
+  /** 第一次过这一关（回地图时播过关动画）。 */
+  newlyCleared?: boolean;
+  /** 这次过关解锁了下一关。 */
+  unlockedNext?: boolean;
 }
 
-export type RewardAction = '下一关' | '再来一关' | '再来一次';
+export type RewardAction = '继续' | '再来一次';
 
 /**
- * §3（v2.2）奖励页：5 个星位按本关结果依次亮起（金星“叮”一声，灰星静默）。
- * - 5 颗金星：全对特效 + 庆祝小曲 + “全部答对，你真棒！”，3 秒后出现“下一关”（最高关时“再来一关”）；
- * - 有灰星：完成特效 + “完成啦！再来一次就能拿到全部金星！”，3 秒后出现“再来一次”。
- * 累计星星只加金星。
+ * §3（v2.4）奖励页：5 个星位按本关结果依次亮起（金星“叮”一声，灰星静默）。
+ * - 5 颗金星（过关）：全对特效 + 庆祝小曲 + “全部答对，你真棒！”，3 秒后出现“继续”，点了回地图；
+ * - 有灰星：完成特效 + “完成啦！再来一次就能拿到全部金星！”，3 秒后出现“再来一次”和小一点的“地图”。
+ * 左上角小房子回地图。累计星星只加金星。
  */
 export class RewardScene extends Phaser.Scene {
   public perfect = false;
   public actionLabel?: RewardAction;
   public actionButton?: BigButton;
+  /** 有灰星时“再来一次”旁边的“地图”按钮。 */
+  public mapButton?: BigButton;
   public starSlots: Phaser.GameObjects.Star[] = [];
 
   constructor() {
@@ -50,12 +52,20 @@ export class RewardScene extends Phaser.Scene {
     this.perfect = goldCount === QUESTIONS_PER_ROUND;
     this.actionLabel = undefined;
     this.actionButton = undefined;
+    this.mapButton = undefined;
+    const gameId: GameId = data?.gameId ?? 'arith';
+    const goMap = (withAnimation: boolean) =>
+      this.scene.start(SCENE_KEYS.MAP, {
+        themeId: theme.id,
+        gameId,
+        ...(withAnimation && data?.newlyCleared ? { clearedLevel: data.level, unlockedNext: data.unlockedNext } : {}),
+      });
     this.starSlots = [];
     store.addStars(goldCount);
 
     this.add.image(width / 2, height / 2, `${theme.id}-bg`).setDisplaySize(width, height).setDepth(-10);
 
-    // 左上角返回首页按钮
+    // 左上角小房子回地图（过关时同样播放过关动画）
     const homeBtn = new BigButton(this, {
       x: 125,
       y: 108,
@@ -66,7 +76,7 @@ export class RewardScene extends Phaser.Scene {
       shadowColor: 0xcbd5e1,
       borderColor: 0x38bdf8,
       borderWidth: 6,
-      onClick: () => this.scene.start(SCENE_KEYS.THEME_SELECT),
+      onClick: () => goMap(true),
     });
     const house = this.add.graphics();
     house.fillStyle(0xff7043, 1);
@@ -135,19 +145,46 @@ export class RewardScene extends Phaser.Scene {
 
     this.time.delayedCall(REWARD_BUTTON_DELAY_MS, () => {
       if (!this.scene.isActive()) return;
-      const label: RewardAction = this.perfect ? (data?.atMaxLevel ? '再来一关' : '下一关') : '再来一次';
-      this.showActionButton(width / 2, 845, label, theme.id, data?.gameId, label === '下一关');
+      if (this.perfect) {
+        this.showActionButton(width / 2, 845, '继续', () => goMap(true));
+      } else {
+        this.showActionButton(width / 2 - 120, 845, '再来一次', () => this.replay(theme.id, gameId, data?.level));
+        this.mapButton = this.createMapButton(width / 2 + 220, 845, () => goMap(false));
+      }
     });
   }
 
-  private showActionButton(
-    cx: number,
-    cy: number,
-    label: RewardAction,
-    themeId: ThemeId,
-    gameId: GameId | undefined,
-    announceLevel: boolean,
-  ): void {
+  private replay(themeId: ThemeId, gameId: GameId, level: number | undefined): void {
+    const target = gameId === 'arith' ? SCENE_KEYS.ARITH : undefined;
+    if (target && this.scene.manager.keys[target]) {
+      this.scene.start(target, { themeId, level });
+    } else {
+      this.scene.start(SCENE_KEYS.MAP, { themeId, gameId });
+    }
+  }
+
+  private createMapButton(cx: number, cy: number, onClick: () => void): BigButton {
+    const btn = new BigButton(this, {
+      x: cx,
+      y: cy,
+      width: 200,
+      height: 140,
+      radius: 40,
+      fillColor: 0xffffff,
+      shadowColor: 0xcbd5e1,
+      borderColor: 0x4ade80,
+      borderWidth: 6,
+      label: '地图',
+      labelColor: '#16a34a',
+      fontSize: 44,
+      onClick,
+    });
+    btn.setScale(0.2);
+    this.tweens.add({ targets: btn, scale: 1, duration: 260, ease: 'Back.easeOut' });
+    return btn;
+  }
+
+  private showActionButton(cx: number, cy: number, label: RewardAction, onClick: () => void): void {
     const btn = new BigButton(this, {
       x: cx,
       y: cy,
@@ -160,15 +197,7 @@ export class RewardScene extends Phaser.Scene {
       borderWidth: 6,
       label,
       fontSize: 56,
-      onClick: () => {
-        // 下一关的级别已在一关结束时写入进度；这里只决定是否播“第 N 关，开始！”
-        const target = gameId === 'arith' ? SCENE_KEYS.ARITH : SCENE_KEYS.GAME_SELECT;
-        if (this.scene.manager.keys[target]) {
-          this.scene.start(target, { themeId, announceLevel });
-        } else {
-          this.scene.start(SCENE_KEYS.GAME_SELECT, { themeId });
-        }
-      },
+      onClick,
     });
     btn.setScale(0.2);
     this.tweens.add({ targets: btn, scale: 1, duration: 260, ease: 'Back.easeOut' });

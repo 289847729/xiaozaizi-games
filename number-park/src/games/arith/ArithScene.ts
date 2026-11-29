@@ -31,9 +31,10 @@ import { arithSignature, generateArithRound } from './generator';
 
 export interface ArithSceneData {
   themeId?: ThemeId;
-  forceLevel?: number;
+  /** v2.4：要玩的关卡号（从地图进入时带上）；缺省时用已解锁的最高关。 */
+  level?: number;
   forceQuestion?: ArithQuestion;
-  /** §5.2：升级后进入下一关时播放“第 N 关，开始！”。 */
+  /** §3：从地图进入时开头播放“第 N 关，开始！”。 */
   announceLevel?: boolean;
 }
 
@@ -47,7 +48,7 @@ const STAR_STYLE: Record<StarSlotState, { fill: number; stroke: number; strokeWi
   gray: { fill: 0x9ca3af, stroke: 0x6b7280, strokeWidth: 3, scale: 1 },
 };
 
-/** 加减法玩法场景（L1~L4）：防猜题、第 1 次答错就讲解、金灰星、整关升降级、主题庆祝特效。 */
+/** 加减法玩法场景（L1~L4）：防猜题、第 1 次答错就讲解、金灰星、整关过关判定、主题庆祝特效。 */
 export class ArithScene extends Phaser.Scene {
   public currentQuestion?: ArithQuestion;
   public questionIndex = 0;
@@ -125,13 +126,13 @@ export class ArithScene extends Phaser.Scene {
     audio.stopVoice();
     audio.clearInterruptedKeys();
 
-    // §5.2：一关中途不改变级别
+    // §5.2：一关中途不改变关卡
     const maxLevel = this.difficulty.getMaxLevel('arith');
     const clampLevel = (n: number) => Math.min(maxLevel, Math.max(1, Math.floor(n)));
     if (this.forceQuestion) {
       this.level = clampLevel(this.forceQuestion.level);
-    } else if (data?.forceLevel !== undefined) {
-      this.level = clampLevel(data.forceLevel);
+    } else if (data?.level !== undefined) {
+      this.level = clampLevel(data.level);
     } else {
       this.level = this.difficulty.getLevel('arith');
     }
@@ -170,7 +171,7 @@ export class ArithScene extends Phaser.Scene {
     this.events.once('destroy', () => this.cleanupTimersAndAudio());
 
     if (data?.announceLevel) {
-      // §5.2：升级后进入下一关的开头播放“第 N 关，开始！”，说完再出第一题
+      // §3：从地图进入时开头播放“第 N 关，开始！”，说完再出第一题
       const timer = playVoiceWithFallback(this, audio, `level.start.${this.level}`, () => {
         this.scheduleQuestionTimer(200, () => this.startCurrentQuestion());
       });
@@ -195,7 +196,7 @@ export class ArithScene extends Phaser.Scene {
       borderWidth: 6,
       onClick: () => {
         this.cleanupTimersAndAudio();
-        this.scene.start(SCENE_KEYS.THEME_SELECT);
+        this.scene.start(SCENE_KEYS.MAP, { themeId: this.theme.id, gameId: 'arith' });
       },
     });
     const house = this.add.graphics();
@@ -891,7 +892,7 @@ export class ArithScene extends Phaser.Scene {
     this.startCurrentQuestion();
   }
 
-  /** 一关结束：记下本关题目（去重、错题再出用），按 §5.2 整关升降级，进入奖励页。 */
+  /** 一关结束：记下本关题目（去重、错题再出用），按 §5.2 判断过关与解锁，进入奖励页。 */
   private finishRound(): void {
     const firstTryCount = this.results.filter((r) => r === true).length;
     this.progress.setRoundRecord(
@@ -905,8 +906,8 @@ export class ArithScene extends Phaser.Scene {
       gameId: 'arith',
       results: this.results.map((r) => r === true),
       level: round.level,
-      nextLevel: round.nextLevel,
-      atMaxLevel: round.level >= this.difficulty.getMaxLevel('arith'),
+      newlyCleared: round.newlyCleared,
+      unlockedNext: round.unlockedNext,
     };
     this.scene.start(SCENE_KEYS.REWARD, data);
   }

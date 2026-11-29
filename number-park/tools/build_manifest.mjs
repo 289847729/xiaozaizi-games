@@ -98,6 +98,14 @@ function buildManifest() {
   manifest['fb.wrong.1'] = '哎呀，答错啦！';
   manifest['fb.wrong.2'] = '不对哦～';
   manifest['fb.wrong.3'] = '哎呀，不对哦，没关系！';
+  // v2.4（M3.5）：闯关地图
+  for (let n = 1; n <= 7; n++) {
+    manifest[`map.level.${n}`] = `第${toZhNumber(n)}关`;
+  }
+  manifest['map.locked'] = '先过前面的关哦';
+  manifest['map.soon'] = '这一关还在准备中哦';
+  manifest['map.unlock'] = '新的一关打开啦！';
+  manifest['map.allclear'] = '太棒了！后面的关还在准备中哦';
   manifest['fx.combo'] = '连对三题，太厉害了！';
   manifest['reward.perfect'] = '全部答对，你真棒！';
   manifest['reward.finished'] = '完成啦！再来一次就能拿到全部金星！';

@@ -6,6 +6,7 @@ import { PreloadScene } from './scenes/PreloadScene';
 import { StartScene } from './scenes/StartScene';
 import { ThemeSelectScene } from './scenes/ThemeSelectScene';
 import { GameSelectScene } from './scenes/GameSelectScene';
+import { MapScene } from './scenes/MapScene';
 import { RewardScene } from './scenes/RewardScene';
 import { ParentScene } from './scenes/ParentScene';
 import { ArithScene } from './games/arith/ArithScene';
@@ -27,6 +28,7 @@ const config: Phaser.Types.Core.GameConfig = {
     StartScene,
     ThemeSelectScene,
     GameSelectScene,
+    MapScene,
     ArithScene,
     RewardScene,
     ParentScene,

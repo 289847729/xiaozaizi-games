@@ -15,7 +15,7 @@ export interface ParentSceneData {
   returnData?: Record<string, unknown>;
 }
 
-/** §7 家长页（M3.2 只做「手动调整级别」与「背景音乐开关」；统计、重置、时长提醒、Cmd+Q 提示留到 M7）。 */
+/** §7 家长页（目前做「解锁到第 N 关」与「背景音乐开关」；统计、重置、时长提醒、Cmd+Q 提示留到 M7）。 */
 export class ParentScene extends Phaser.Scene {
   public levelRows: Partial<Record<GameId, { levelText: Phaser.GameObjects.Text }>> = {};
   public bgmToggleLabel?: Phaser.GameObjects.Text;
@@ -63,14 +63,14 @@ export class ParentScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(px, py - panelH / 2 + 128, '调整后计数清零，下一局按新级别出题', {
+      .text(px, py - panelH / 2 + 128, '调高后中间的关可以直接玩；调低后更高的关重新上锁', {
         fontFamily: FONT_UI,
         fontSize: '26px',
         color: '#64748b',
       })
       .setOrigin(0.5);
 
-    // 手动调整级别：每个已上线玩法一行
+    // 解锁到第 N 关：每个已上线玩法一行
     // M3.2 审核：每行高 ROW_HEIGHT（≥ 170px），140px 的按钮在行内垂直居中，行与说明文字不重叠
     const rowStartY = py - panelH / 2 + 170 + ROW_HEIGHT / 2;
     ENABLED_GAMES.forEach((gameId, idx) => {
@@ -121,12 +121,13 @@ export class ParentScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
 
     const levelText = this.add
-      .text(cx + 60, y, `L${level} · ${this.getLevelDescription(gameId, level)}`, {
+      .text(cx - 280, y, `解锁到第 ${level} 关\n${this.getLevelDescription(gameId, level)}`, {
         fontFamily: FONT_UI,
         fontSize: '30px',
         color: '#0369a1',
+        lineSpacing: 10,
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
     this.levelRows[gameId] = { levelText };
 
     const makeArrow = (dir: -1 | 1, x: number) => {
@@ -145,7 +146,7 @@ export class ParentScene extends Phaser.Scene {
       });
       const arrow = this.add.graphics();
       arrow.fillStyle(enabled ? 0xffffff : 0x94a3b8, 1);
-      // dir=-1 画 ◀（降级），dir=1 画 ▶（升级）
+      // dir=-1 画 ◀（减一关），dir=1 画 ▶（加一关）
       const tipX = dir * 26;
       const backX = -dir * 18;
       arrow.fillTriangle(tipX, 0, backX, -24, backX, 24);
@@ -201,7 +202,7 @@ export class ParentScene extends Phaser.Scene {
     const current = Math.min(Math.max(1, this.progress.getGameProgress(gameId).level), maxLevel);
     const next = Math.min(maxLevel, Math.max(1, current + dir));
     if (next === current) return;
-    this.progress.setLevelManual(gameId, next);
+    this.progress.setUnlockedLevel(gameId, next);
     this.scene.restart();
   }
 

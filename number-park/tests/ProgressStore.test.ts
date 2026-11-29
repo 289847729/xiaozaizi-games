@@ -63,12 +63,14 @@ describe('ProgressStore', () => {
     expect(p.lastTheme).toBe('animals');
     expect(p.games.arith).toEqual({
       level: 1,
+      cleared: [],
       streakRight: 0,
       streakWrong: 0,
       totalAnswered: 0,
       firstTryCorrect: 0,
     });
-    expect(p.games.compare.level).toBe(2);
+    expect(p.games.compare.level).toBe(1); // v2.4：关卡从头开始
+    expect(p.games.compare.totalAnswered).toBe(4); // 统计保留
     expect((p.games as Record<string, unknown>).count).toBeUndefined();
     expect(p.symbolIntroCount).toEqual({ plus: 0, minus: 0, equal: 0 });
     expect(p.settings).toEqual({ bgm: true });
@@ -96,49 +98,85 @@ describe('ProgressStore', () => {
     expect(reloaded.getSettings()).toEqual({ bgm: false });
   });
 
-  it('setLevelManual sets the level and clears both streak counters for the next round', () => {
+  it('v2.4 setUnlockedLevel：第 N 关成为当前关，第 N 关及以后的过关记录删掉，更低的保留', () => {
     const store = new ProgressStore(new MemoryStorage());
-    store.updateGameProgress('arith', { streakRight: 3, streakWrong: 1 });
+    store.markCleared('arith', 1);
+    store.markCleared('arith', 2);
+    store.markCleared('arith', 3);
+    store.setGameLevel('arith', 4);
 
-    store.setLevelManual('arith', 2);
+    store.setUnlockedLevel('arith', 2);
+    expect(store.getGameProgress('arith')).toMatchObject({ level: 2, cleared: [1] });
 
-    const g = store.getGameProgress('arith');
-    expect(g.level).toBe(2);
-    expect(g.streakRight).toBe(0);
-    expect(g.streakWrong).toBe(0);
-    // 级别上限不在这里裁剪
-    store.setLevelManual('arith', 99);
-    expect(store.getGameProgress('arith').level).toBe(99); // 上限由 DifficultyEngine 按玩法最高级裁剪
+    store.setUnlockedLevel('arith', 4);
+    expect(store.getGameProgress('arith')).toMatchObject({ level: 4, cleared: [1] }); // 2、3 显示为“已解锁、没过关”
   });
 
-  it('v2.2 兼容：M3.2 时期的旧数据没有 lastRound / missedLastRound，补 {}，星星和其他字段不丢', () => {
+  it('v2.4 markCleared 不重复、保持升序，并能读回', () => {
     const storage = new MemoryStorage();
-    const m32 = {
+    const store = new ProgressStore(storage);
+    store.markCleared('arith', 3);
+    store.markCleared('arith', 1);
+    store.markCleared('arith', 3);
+    expect(store.getGameProgress('arith').cleared).toEqual([1, 3]);
+    expect(new ProgressStore(storage).getGameProgress('arith').cleared).toEqual([1, 3]);
+  });
+
+  it('v2.4 读到坏的 cleared 只丢弃坏的部分', () => {
+    const storage = new MemoryStorage();
+    const store = new ProgressStore(storage);
+    store.addStars(9);
+    const raw = JSON.parse(storage.getItem(PROGRESS_STORAGE_KEY)!);
+    raw.games.arith.level = 3;
+    raw.games.arith.cleared = [2, 'x', 1, 0, 2.5, 1];
+    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(raw));
+    const reloaded = new ProgressStore(storage);
+    expect(reloaded.getGameProgress('arith')).toMatchObject({ level: 3, cleared: [1, 2] });
+    expect(reloaded.getStars()).toBe(9);
+  });
+
+  it('v2.4 迁移：version 1 的数据关卡从第 1 关开始，星星、设置、符号计数、历史、统计都不变，写回 version 2', () => {
+    const storage = new MemoryStorage();
+    const m33 = {
       version: 1,
       stars: 137,
       lastTheme: 'animals',
       games: {
-        arith: { level: 3, streakRight: 2, streakWrong: 0, totalAnswered: 60, firstTryCorrect: 51 },
+        arith: { level: 4, streakRight: 2, streakWrong: 0, totalAnswered: 60, firstTryCorrect: 51 },
         compare: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 },
         sequence: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 },
       },
       symbolIntroCount: { plus: 3, minus: 3, equal: 3 },
       settings: { bgm: false },
-      history: [{ ts: 5, game: 'arith', level: 3, firstTry: true }],
+      lastRound: { arith: ['add:10:4'] },
+      missedLastRound: { arith: ['sub:14:4'] },
+      history: [{ ts: 5, game: 'arith', level: 4, firstTry: true }],
     };
-    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(m32));
+    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(m33));
     const store = new ProgressStore(storage);
     const p = store.getProgress();
+    expect(p.version).toBe(2);
+    expect(p.games.arith).toEqual({
+      level: 1,
+      cleared: [],
+      streakRight: 2,
+      streakWrong: 0,
+      totalAnswered: 60,
+      firstTryCorrect: 51,
+    });
     expect(p.stars).toBe(137);
-    expect(p.games.arith.level).toBe(3);
-    expect(p.games.arith.streakRight).toBe(2); // 不再使用，但保留
+    expect(p.lastTheme).toBe('animals');
     expect(p.symbolIntroCount).toEqual({ plus: 3, minus: 3, equal: 3 });
     expect(p.settings).toEqual({ bgm: false });
+    expect(p.history).toEqual([{ ts: 5, game: 'arith', level: 4, firstTry: true }]);
     expect(p.lastRound).toEqual({});
     expect(p.missedLastRound).toEqual({});
-    expect(store.getLastRound('arith')).toEqual([]);
-    expect(store.getMissedLastRound('arith')).toEqual([]);
-    // 写回后再读，星星仍在
+    expect(JSON.parse(storage.getItem(PROGRESS_STORAGE_KEY)!).version).toBe(2);
+
+    // 迁移只做一次：之后的进度照常保存，不会再被清掉
+    store.markCleared('arith', 1);
+    store.setGameLevel('arith', 2);
+    expect(new ProgressStore(storage).getGameProgress('arith')).toMatchObject({ level: 2, cleared: [1] });
     expect(new ProgressStore(storage).getStars()).toBe(137);
   });
 

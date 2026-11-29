@@ -97,11 +97,64 @@ export default [
     x: 640,
     y: 360,
   },
+  // ── M3.5 §3.1：选玩法后先进闯关地图 ───────────────────────────────────────
   {
-    name: 'enters ArithScene',
+    name: 'enters MapScene (not ArithScene) after choosing arith',
     action: 'waitFor',
-    expression: `game.scene.isActive('ArithScene')`,
+    expression: `game.scene.isActive('MapScene') && !game.scene.isActive('ArithScene') && scene('MapScene').nodes.length === 7`,
     timeout: 5000,
+  },
+  {
+    name: 'first visit: only 第 1 关 is open; 2~4 locked; 5~7 not ready yet; no animation, no automatic voice',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const m = scene('MapScene'); return m.nodeStates.join(',') === 'current,locked,locked,locked,soon,soon,soon' && m.animState === 'idle' && game.registry.get('audioManager').getCurrentVoiceKey() === null; })()`,
+      equals: true,
+    },
+  },
+  { name: 'map-first', action: 'screenshot' },
+  {
+    name: 'tap locked 第 2 关',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[1]; n.emit('pointerdown'); n.emit('pointerup');`,
+  },
+  {
+    name: 'locked: stays on the map and says "先过前面的关哦"',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const m = scene('MapScene'); return game.scene.isActive('MapScene') && !game.scene.isActive('ArithScene') && m.lastTap.level === 2 && m.lastTap.result === 'locked' && game.registry.get('audioManager').lastSpokenKey === 'map.locked'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'wait lock shake', action: 'wait', ms: 80 },
+  { name: 'map-locked-tap', action: 'screenshot' },
+  {
+    name: 'hover 第 1 关',
+    action: 'eval',
+    code: `scene('MapScene').nodes[0].emit('pointerover');`,
+  },
+  { name: 'wait hover delay for level name', action: 'wait', ms: 450 },
+  {
+    name: 'hovering a level node speaks "第一关" (map.level.1)',
+    action: 'expect',
+    expect: { expression: `game.registry.get('audioManager').lastSpokenKey`, equals: 'map.level.1' },
+  },
+  {
+    name: 'tap 第 1 关',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[0]; n.emit('pointerout'); n.emit('pointerdown'); n.emit('pointerup');`,
+  },
+  {
+    name: 'enters ArithScene at 第 1 关',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ArithScene') && scene('ArithScene').level === 1 && !game.scene.isActive('MapScene')`,
+    timeout: 5000,
+  },
+  {
+    name: '"第一关，开始！" is spoken when entering from the map',
+    action: 'waitFor',
+    expression: `game.registry.get('audioManager').spokenHistory.includes('level.start.1')`,
+    timeout: 3000,
   },
   {
     name: 'install anti-guess sampler (every 25ms: cards must stay hidden/unclickable until the question voice has finished)',
@@ -154,7 +207,7 @@ export default [
     key: 'ArithScene',
     data: {
       themeId: 'animals',
-      forceLevel: 1,
+      level: 1,
       forceQuestion: {
         game: 'arith',
         level: 1,
@@ -359,7 +412,7 @@ export default [
     key: 'ArithScene',
     data: {
       themeId: 'animals',
-      forceLevel: 3,
+      level: 3,
       forceQuestion: {
         game: 'arith',
         level: 3,
@@ -396,7 +449,7 @@ export default [
     key: 'ArithScene',
     data: {
       themeId: 'animals',
-      forceLevel: 4,
+      level: 4,
       forceQuestion: {
         game: 'arith',
         level: 4,
@@ -428,7 +481,7 @@ export default [
   },
   { name: 'l4-tenframe', action: 'screenshot' },
   {
-    name: 'verify v1 count-era progress migration keeps stars',
+    name: 'verify v1 count-era progress migration keeps stars and restarts levels (v2.4)',
     action: 'eval',
     code: `localStorage.setItem('number-park:v1', JSON.stringify({ version: 1, stars: 25, lastTheme: 'animals', games: { count: { level: 4, streakRight: 2, streakWrong: 0, totalAnswered: 18, firstTryCorrect: 16 }, compare: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 }, sequence: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 } }, history: [{ ts: 1, game: 'count', level: 1, firstTry: true }] })); window.__migrated = game.registry.get('progressStore').load();`,
   },
@@ -436,7 +489,7 @@ export default [
     name: 'migrated stars === 25 and arith initialized',
     action: 'expect',
     expect: {
-      expression: `window.__migrated.stars === 25 && window.__migrated.games.arith.level === 1 && window.__migrated.games.count === undefined`,
+      expression: `window.__migrated.version === 2 && window.__migrated.stars === 25 && window.__migrated.games.arith.level === 1 && window.__migrated.games.arith.cleared.length === 0 && window.__migrated.games.count === undefined`,
       equals: true,
     },
   },
@@ -451,7 +504,7 @@ export default [
       name: `launch ArithScene L${lvl}`,
       action: 'scene',
       key: 'ArithScene',
-      data: { themeId: 'animals', forceLevel: lvl },
+      data: { themeId: 'animals', level: lvl },
       settle: 300,
     },
     {
@@ -487,9 +540,9 @@ export default [
       timeout: 15000,
     },
     {
-      name: `L${lvl} all-gold round shows ${lvl < 4 ? '下一关' : '再来一关（已是最高关）'}`,
+      name: `L${lvl} all-gold round shows 继续`,
       action: 'waitFor',
-      expression: `scene('RewardScene').actionLabel === '${lvl < 4 ? '下一关' : '再来一关'}'`,
+      expression: `scene('RewardScene').actionLabel === '继续'`,
       timeout: 5000,
     },
     {
@@ -509,12 +562,53 @@ export default [
       equals: true,
     },
   },
+  {
+    name: 'v2.4: clearing 第 1~4 关 in order unlocked up to 第 4 关 (the highest implemented) and recorded all four as cleared',
+    action: 'expect',
+    expect: {
+      expression: `JSON.stringify(game.registry.get('progressStore').getGameProgress('arith'), ['level', 'cleared'])`,
+      equals: '{"level":4,"cleared":[1,2,3,4]}',
+    },
+  },
+  {
+    name: 'click 继续 after clearing 第 4 关',
+    action: 'eval',
+    code: `const b = scene('RewardScene').actionButton; b.emit('pointerdown'); b.emit('pointerup');`,
+  },
+  {
+    name: 'map plays the clear animation; next level is not ready, so "太棒了！后面的关还在准备中哦"',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').animState === 'done'`,
+    timeout: 8000,
+  },
+  {
+    name: 'map after 第 4 关: 1~4 cleared, 5~7 not ready, voice map.allclear',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const m = scene('MapScene'); return m.nodeStates.join(',') === 'cleared,cleared,cleared,cleared,soon,soon,soon' && game.registry.get('audioManager').spokenHistory.includes('map.allclear'); })()`,
+      equals: true,
+    },
+  },
+  { name: 'map-all-cleared', action: 'screenshot' },
+  {
+    name: 'tap 第 5 关 (not ready yet)',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[4]; n.emit('pointerdown'); n.emit('pointerup');`,
+  },
+  {
+    name: '第 5 关 stays locked and says "这一关还在准备中哦"',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const m = scene('MapScene'); return !game.scene.isActive('ArithScene') && m.lastTap.result === 'soon' && game.registry.get('audioManager').lastSpokenKey === 'map.soon'; })()`,
+      equals: true,
+    },
+  },
 
   // ── M3.3：金灰星、连对特效、整关规则、奖励页按钮 ────────────────────────────
   {
     name: 'prepare a mixed round at 第 2 关 (parent-set level, no forceLevel)',
     action: 'eval',
-    code: `if (game.scene.isActive('RewardScene')) game.scene.stop('RewardScene'); const st = game.registry.get('progressStore'); st.setLevelManual('arith', 2); window.__starsBefore = st.getStars(); game.registry.set('effectLog', []); game.scene.start('ArithScene', { themeId: 'animals' });`,
+    code: `for (const k of ['RewardScene', 'MapScene']) if (game.scene.isActive(k)) game.scene.stop(k); const st = game.registry.get('progressStore'); st.setUnlockedLevel('arith', 2); window.__starsBefore = st.getStars(); game.registry.set('effectLog', []); game.scene.start('ArithScene', { themeId: 'animals' });`,
   },
   {
     name: 'mixed round Q1 ready',
@@ -648,16 +742,17 @@ export default [
     },
   },
   {
-    name: 'reward (has gray) shows 再来一次 after 3s',
+    name: 'reward (has gray) shows 再来一次 and a smaller 地图 button after 3s',
     action: 'waitFor',
-    expression: `scene('RewardScene').actionLabel === '再来一次'`,
+    expression: `scene('RewardScene').actionLabel === '再来一次' && !!scene('RewardScene').mapButton`,
     timeout: 5000,
   },
+  { name: 'wait button pop-in', action: 'wait', ms: 400 },
   { name: 'reward-finished', action: 'screenshot' },
   {
-    name: 'click 再来一次 (canvas 960,845 → viewport 640,563)',
+    name: 'click 再来一次 (canvas 840,845 → viewport 560,563)',
     action: 'click',
-    x: 640,
+    x: 560,
     y: 563,
   },
   {
@@ -701,20 +796,54 @@ export default [
     },
   },
   {
-    name: 'reward (all gold) shows 下一关 after 3s',
+    name: 'reward (all gold) shows 继续 after 3s, no 地图 button',
     action: 'waitFor',
-    expression: `scene('RewardScene').actionLabel === '下一关'`,
+    expression: `scene('RewardScene').actionLabel === '继续' && !scene('RewardScene').mapButton`,
     timeout: 5000,
   },
+  { name: 'wait button pop-in', action: 'wait', ms: 400 },
   { name: 'reward-perfect-button', action: 'screenshot' },
   {
-    name: 'click 下一关',
+    name: 'click 继续 (canvas 960,845 → viewport 640,563)',
     action: 'click',
     x: 640,
     y: 563,
   },
   {
-    name: '下一关 enters 第 3 关',
+    name: '继续 goes back to the map and starts the clear + unlock animation',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').animState === 'running'`,
+    timeout: 3000,
+  },
+  {
+    name: 'during the animation level nodes cannot be tapped',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[2]; n.emit('pointerdown'); n.emit('pointerup'); window.__tapDuringAnim = scene('MapScene').lastTap;`,
+  },
+  { name: 'wait until the lock is falling', action: 'wait', ms: 800 },
+  { name: 'map-unlock-anim', action: 'screenshot' },
+  {
+    name: 'clear + unlock animation finishes',
+    action: 'waitFor',
+    expression: `scene('MapScene').animState === 'done'`,
+    timeout: 6000,
+  },
+  {
+    name: 'after the animation: 第 2 关 cleared, 第 3 关 current, mascot moved next to 第 3 关, "新的一关打开啦！", tap during animation ignored',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const m = scene('MapScene'); const n3 = m.nodes[2]; return window.__tapDuringAnim === undefined && m.nodeStates.join(',') === 'cleared,cleared,current,locked,soon,soon,soon' && Math.abs(m.mascot.x - (n3.x + 108)) < 2 && Math.abs(m.mascot.y - (n3.y + 48)) < 2 && game.registry.get('audioManager').spokenHistory.includes('map.unlock') && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'map-after-unlock', action: 'screenshot' },
+  {
+    name: 'tap the newly unlocked 第 3 关',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[2]; n.emit('pointerdown'); n.emit('pointerup');`,
+  },
+  {
+    name: 'enters 第 3 关',
     action: 'waitFor',
     expression: `game.scene.isActive('ArithScene') && scene('ArithScene').level === 3 && scene('ArithScene').levelLabel.text === '第 3 关'`,
     timeout: 5000,
@@ -734,7 +863,7 @@ export default [
   {
     name: 'leave ArithScene and reset arith to 第 1 关 before the parent-page checks',
     action: 'eval',
-    code: `game.scene.stop('ArithScene'); game.registry.get('progressStore').setLevelManual('arith', 1);`,
+    code: `game.scene.stop('ArithScene'); game.registry.get('progressStore').setUnlockedLevel('arith', 1);`,
   },
   {
     name: '§8.5.1 every effect finished within its limit (correct 1.5s / combo 2.5s / perfect 4s / finished 2s, game clock)',
@@ -760,10 +889,10 @@ export default [
     settle: 400,
   },
   {
-    name: 'parent gear exists at bottom-right and is small/subtle',
+    name: 'v2.4: parent gear at bottom-right is opaque and about 72px across (easy for parents to find)',
     action: 'expect',
     expect: {
-      expression: `(() => { const g = scene('StartScene').gearButton; return !!g && g.alpha < 0.7 && g.scaleX <= 0.5; })()`,
+      expression: `(() => { const g = scene('StartScene').gearButton; return !!g && g.alpha === 1 && Math.abs(g.hitWidth * g.scaleX - 72) <= 2; })()`,
       equals: true,
     },
   },
@@ -774,6 +903,7 @@ export default [
     y: 660,
   },
   { name: 'wait after short click', action: 'wait', ms: 600 },
+  { name: 'start-page-gear', action: 'screenshot' },
   {
     name: 'still on StartScene after short click',
     action: 'expect',
@@ -796,26 +926,26 @@ export default [
     timeout: 3000,
   },
   {
-    name: 'parent page shows arith row at L1 and BGM toggle ON by default',
+    name: 'parent page shows arith row "解锁到第 1 关" and BGM toggle ON by default',
     action: 'expect',
     expect: {
-      expression: `(() => { const p = scene('ParentScene'); return !!p.levelRows.arith && p.levelRows.arith.levelText.text.startsWith('L1') && p.bgmToggleLabel.text === '开'; })()`,
+      expression: `(() => { const p = scene('ParentScene'); return !!p.levelRows.arith && p.levelRows.arith.levelText.text.startsWith('解锁到第 1 关') && p.bgmToggleLabel.text === '开'; })()`,
       equals: true,
     },
   },
   { name: 'parent-page', action: 'screenshot' },
   {
-    name: 'click the arith "level up" arrow (canvas 1400,420 → viewport 933,280)',
+    name: 'click the arith "+1" arrow (canvas 1400,420 → viewport 933,280)',
     action: 'click',
     x: 933,
     y: 280,
   },
   { name: 'wait for ParentScene restart', action: 'wait', ms: 600 },
   {
-    name: 'arith row now reads L2 · 5 以内减法 and is persisted in ProgressStore',
+    name: 'arith row now reads 解锁到第 2 关 / 5 以内减法 and is persisted in ProgressStore',
     action: 'expect',
     expect: {
-      expression: `(() => { const p = scene('ParentScene'); const st = game.registry.get('progressStore'); return p.levelRows.arith.levelText.text === 'L2 · 5 以内减法' && st.getGameProgress('arith').level === 2 && st.getGameProgress('arith').streakRight === 0; })()`,
+      expression: `(() => { const p = scene('ParentScene'); const st = game.registry.get('progressStore'); const g = st.getGameProgress('arith'); return p.levelRows.arith.levelText.text === '解锁到第 2 关\\n5 以内减法' && g.level === 2 && g.cleared.length === 0; })()`,
       equals: true,
     },
   },
@@ -855,9 +985,21 @@ export default [
     timeout: 3000,
   },
   {
-    name: 'start an ArithScene round at the parent-set level (no forceLevel) and record every generated question',
+    name: 'open the map after the parent unlocked to 第 2 关',
     action: 'eval',
-    code: `window.__l2Questions = []; window.__l2Hook = setInterval(() => { const s = game.scene.getScene('ArithScene'); if (s && s.scene.isActive() && s.readyForAnswer === true && s.currentQuestion && !window.__l2Questions[s.questionIndex]) { window.__l2Questions[s.questionIndex] = { op: s.currentQuestion.op, a: s.currentQuestion.a, b: s.currentQuestion.b, hint: s.currentQuestion.hint, level: s.currentQuestion.level }; } }, 50); game.scene.start('ArithScene', { themeId: 'animals' });`,
+    code: `game.scene.stop('StartScene'); game.scene.start('MapScene', { themeId: 'animals', gameId: 'arith' });`,
+  },
+  {
+    name: 'parent-unlocked map: 第 1 关 "unlocked, not cleared" (no check), 第 2 关 current',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').nodeStates.join(',') === 'unlocked,current,locked,locked,soon,soon,soon' && scene('MapScene').animState === 'idle'`,
+    timeout: 3000,
+  },
+  { name: 'map-parent-unlocked', action: 'screenshot' },
+  {
+    name: 'tap 第 2 关 on the map and record every generated question',
+    action: 'eval',
+    code: `window.__l2Questions = []; window.__l2Hook = setInterval(() => { const s = game.scene.getScene('ArithScene'); if (s && s.scene.isActive() && s.readyForAnswer === true && s.currentQuestion && !window.__l2Questions[s.questionIndex]) { window.__l2Questions[s.questionIndex] = { op: s.currentQuestion.op, a: s.currentQuestion.a, b: s.currentQuestion.b, hint: s.currentQuestion.hint, level: s.currentQuestion.level }; } }, 50); const n = scene('MapScene').nodes[1]; n.emit('pointerdown'); n.emit('pointerup');`,
   },
   {
     name: 'answer all 5 questions correctly in the parent-set L2 round',
@@ -911,6 +1053,28 @@ export default [
     name: 'anti-guess sampler sample count',
     action: 'expect',
     expect: { expression: `window.__ag.samples` },
+  },
+  {
+    name: 'reward page with gray stars: the 地图 button goes back to the map without animation',
+    action: 'eval',
+    code: `game.scene.start('RewardScene', { themeId: 'animals', gameId: 'arith', results: [true, false, true, true, true], level: 2 });`,
+  },
+  {
+    name: 'wait for 地图 button',
+    action: 'waitFor',
+    expression: `game.scene.isActive('RewardScene') && !!scene('RewardScene').mapButton`,
+    timeout: 5000,
+  },
+  {
+    name: 'click 地图',
+    action: 'eval',
+    code: `const b = scene('RewardScene').mapButton; b.emit('pointerdown'); b.emit('pointerup');`,
+  },
+  {
+    name: '地图 returns to MapScene with no animation',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && !game.scene.isActive('RewardScene') && scene('MapScene').animState === 'idle'`,
+    timeout: 3000,
   },
   {
     name: '§6.3 advance guard never fired (advanceGuardFiredCount === 0)',

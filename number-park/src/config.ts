@@ -18,7 +18,8 @@ export const MIN_HIT_SIZE = 140;
 export const MIN_ITEM_GAP = 40;
 
 export const PROGRESS_STORAGE_KEY = 'number-park:v1';
-export const PROGRESS_VERSION = 1;
+/** v2.4：升到 2（关卡改为闯关解锁，旧数据关卡从头开始，见 §5.1）。 */
+export const PROGRESS_VERSION = 2;
 export const MAX_HISTORY = 500;
 
 export const ENABLED_GAMES: readonly GameId[] = ['arith'];
@@ -39,14 +40,19 @@ export const MUSIC_CONFIG = {
   celebrateFile: 'audio/common/music-celebrate.ogg',
 } as const;
 
-/** §5.2（v2.2）：按整关判定升降级，一关中途不改变级别。 */
+/** §5.2（v2.4）：过关与解锁，一关中途不改变关卡；不再降级。 */
 export const DIFFICULTY_CONFIG = {
-  /** 一关一次答对的题数达到此值（5 颗金星）→ 下一关 N + 1。 */
-  levelUpFirstTry: 5,
-  /** 一关一次答对的题数 ≤ 此值 → 下一次悄悄降一关。 */
-  levelDownMaxFirstTry: 2,
+  /** 一关一次答对的题数达到此值（5 颗金星）→ 过关。 */
+  clearFirstTry: 5,
+  /** 已实现的最高关；超过它的关在地图上显示为“还没做好”。 */
   maxLevels: {
     arith: 4,
+    compare: 4,
+    sequence: 6,
+  },
+  /** §3.1：地图上画出的关卡总数（设计中的最高关）。 */
+  totalLevels: {
+    arith: 7,
     compare: 4,
     sequence: 6,
   },
@@ -69,6 +75,7 @@ export const SCENE_KEYS = {
   START: 'StartScene',
   THEME_SELECT: 'ThemeSelectScene',
   GAME_SELECT: 'GameSelectScene',
+  MAP: 'MapScene',
   REWARD: 'RewardScene',
   PARENT: 'ParentScene',
   ARITH: 'ArithScene',

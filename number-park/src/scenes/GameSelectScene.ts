@@ -249,9 +249,9 @@ export class GameSelectScene extends Phaser.Scene {
 
   private launchGame(meta: (typeof GAME_META)[number], themeId: ThemeId): void {
     this.lastSelectedGame = meta.id;
-    const registered = this.scene.manager.keys[meta.sceneKey];
-    if (registered) {
-      this.scene.start(meta.sceneKey, { themeId });
+    // v2.4：选玩法后先进闯关地图（§3.1）
+    if (this.scene.manager.keys[meta.sceneKey]) {
+      this.scene.start(SCENE_KEYS.MAP, { themeId, gameId: meta.id });
     }
   }
 }

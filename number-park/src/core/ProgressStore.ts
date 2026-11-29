@@ -8,7 +8,10 @@ import type { GameId } from '../games/types';
 import type { ThemeId } from '../themes/types';
 
 export interface GameProgress {
+  /** v2.4：已解锁的最高关。 */
   level: number;
+  /** v2.4：已过关（拿过 5 颗金星）的关卡号，升序不重复。 */
+  cleared: number[];
   streakRight: number;
   streakWrong: number;
   totalAnswered: number;
@@ -31,7 +34,7 @@ export interface AnswerHistoryEntry {
 }
 
 export interface Progress {
-  version: 1;
+  version: 2;
   games: Record<GameId, GameProgress>;
   stars: number;
   lastTheme?: ThemeId;
@@ -59,6 +62,7 @@ const VALID_THEMES: ThemeId[] = ['animals', 'dinosaurs', 'vehicles', 'space', 'u
 function defaultGameProgress(): GameProgress {
   return {
     level: 1,
+    cleared: [],
     streakRight: 0,
     streakWrong: 0,
     totalAnswered: 0,
@@ -111,7 +115,27 @@ function isValidNumber(v: unknown, min = 0): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= min;
 }
 
-function isValidGameProgress(raw: unknown): raw is GameProgress {
+function parseCleared(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const nums = raw.filter((v): v is number => Number.isInteger(v) && v >= 1);
+  return Array.from(new Set(nums)).sort((a, b) => a - b);
+}
+
+/** 读一个玩法的进度。fromV1 = true 时按 v2.4 迁移：关卡从头开始（level 1、cleared []），统计保留。 */
+function parseGameProgress(raw: unknown, fromV1: boolean): GameProgress {
+  if (!isValidGameProgress(raw)) return defaultGameProgress();
+  const g = raw as unknown as Record<string, unknown>;
+  return {
+    level: fromV1 ? 1 : Math.floor(g.level as number),
+    cleared: fromV1 ? [] : parseCleared(g.cleared),
+    streakRight: g.streakRight as number,
+    streakWrong: g.streakWrong as number,
+    totalAnswered: g.totalAnswered as number,
+    firstTryCorrect: g.firstTryCorrect as number,
+  };
+}
+
+function isValidGameProgress(raw: unknown): boolean {
   if (!raw || typeof raw !== 'object') return false;
   const g = raw as Record<string, unknown>;
   return (
@@ -137,24 +161,20 @@ function parseProgress(raw: string | null): Progress | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as Record<string, unknown>;
-    if (!data || typeof data !== 'object' || data.version !== PROGRESS_VERSION) {
+    // v2.4：version 1 迁移到 2；其他版本整体重置
+    if (!data || typeof data !== 'object' || (data.version !== 1 && data.version !== PROGRESS_VERSION)) {
       return null;
     }
+    const fromV1 = data.version === 1;
     if (!isValidNumber(data.stars, 0)) return null;
     if (!data.games || typeof data.games !== 'object') return null;
 
     const rawGames = data.games as Record<string, unknown>;
     // v2 兼容：缺少的玩法补默认值，多出来的旧玩法（如 count）自动丢弃，不重置星星
     const games: Record<GameId, GameProgress> = {
-      arith: isValidGameProgress(rawGames.arith)
-        ? { ...rawGames.arith }
-        : defaultGameProgress(),
-      compare: isValidGameProgress(rawGames.compare)
-        ? { ...rawGames.compare }
-        : defaultGameProgress(),
-      sequence: isValidGameProgress(rawGames.sequence)
-        ? { ...rawGames.sequence }
-        : defaultGameProgress(),
+      arith: parseGameProgress(rawGames.arith, fromV1),
+      compare: parseGameProgress(rawGames.compare, fromV1),
+      sequence: parseGameProgress(rawGames.sequence, fromV1),
     };
 
     const history = Array.isArray(data.history)
@@ -179,8 +199,9 @@ function parseProgress(raw: string | null): Progress | null {
     const symbolIntroCount = parseSymbolIntroCount(data.symbolIntroCount);
     const settings = parseSettings(data.settings);
     // v2.2 兼容：旧数据没有这两个字段时补 {}，不整体重置
-    const lastRound = parseRoundSignatures(data.lastRound);
-    const missedLastRound = parseRoundSignatures(data.missedLastRound);
+    // v2.4 迁移：关卡从头开始，上一关的记录一并清空
+    const lastRound = fromV1 ? {} : parseRoundSignatures(data.lastRound);
+    const missedLastRound = fromV1 ? {} : parseRoundSignatures(data.missedLastRound);
 
     return {
       version: PROGRESS_VERSION,
@@ -249,7 +270,8 @@ export class ProgressStore {
   }
 
   getGameProgress(game: GameId): GameProgress {
-    return { ...this.state.games[game] };
+    const g = this.state.games[game];
+    return { ...g, cleared: [...g.cleared] };
   }
 
   getStars(): number {
@@ -292,14 +314,21 @@ export class ProgressStore {
     this.save();
   }
 
-  /** §7 家长页手动调整级别：设置新级别并把升降级计数清零，下一局按新级别出题。 */
-  setLevelManual(game: GameId, level: number): void {
-    this.state.games[game] = {
-      ...this.state.games[game],
-      level: Math.max(1, Math.floor(level)),
-      streakRight: 0,
-      streakWrong: 0,
-    };
+  /** §5.2：记一次过关（已记过的不重复）。 */
+  markCleared(game: GameId, level: number): void {
+    const g = this.state.games[game];
+    g.cleared = parseCleared([...g.cleared, Math.floor(level)]);
+    this.save();
+  }
+
+  /**
+   * §7 家长页“解锁到第 N 关”：第 N 关成为当前关；第 N 关及以后的过关记录删掉，
+   * 更低的关保留（没过的在地图上显示为“已解锁、没过关”）。
+   */
+  setUnlockedLevel(game: GameId, level: number): void {
+    const n = Math.max(1, Math.floor(level));
+    const g = this.state.games[game];
+    this.state.games[game] = { ...g, level: n, cleared: g.cleared.filter((c) => c < n) };
     this.save();
   }
 
@@ -330,7 +359,7 @@ export class ProgressStore {
   updateGameProgress(game: GameId, patch: Partial<GameProgress>): GameProgress {
     this.state.games[game] = { ...this.state.games[game], ...patch };
     this.save();
-    return { ...this.state.games[game] };
+    return this.getGameProgress(game);
   }
 
   recordAnswer(game: GameId, level: number, firstTry: boolean, ts = Date.now()): void {

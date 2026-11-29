@@ -35,6 +35,13 @@ describe('AudioCompleteness (M3)', () => {
     for (const key of ['fb.wrong.1', 'fb.wrong.2', 'fb.wrong.3']) {
       assertAudioExists(manifest, key);
     }
+    // v2.4（M3.5）闯关地图
+    for (const key of ['map.locked', 'map.soon', 'map.unlock', 'map.allclear']) {
+      assertAudioExists(manifest, key);
+    }
+    for (let n = 1; n <= 7; n++) {
+      assertAudioExists(manifest, `map.level.${n}`);
+    }
     for (let n = 1; n <= 7; n++) {
       assertAudioExists(manifest, `level.start.${n}`);
     }

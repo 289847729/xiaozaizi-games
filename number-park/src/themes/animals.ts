@@ -29,4 +29,5 @@ export const animalsTheme: ThemeConfig = {
     praise: ['praise.animals.1', 'praise.animals.2', 'praise.animals.3'],
   },
   effects: 'animals',
+  map: { title: '动物园', decor: 'zoo' },
 };
