@@ -22,7 +22,7 @@ export const PROGRESS_STORAGE_KEY = 'number-park:v1';
 export const PROGRESS_VERSION = 2;
 export const MAX_HISTORY = 500;
 
-export const ENABLED_GAMES: readonly GameId[] = ['arith', 'compare'];
+export const ENABLED_GAMES: readonly GameId[] = ['arith', 'compare', 'sequence'];
 
 /** §6.4 / M3.2：素材已完成的主题才在选主题页显示（M6 之前只有小动物与奥特曼）。 */
 export const ENABLED_THEMES: readonly ThemeId[] = ['animals', 'ultraman'];

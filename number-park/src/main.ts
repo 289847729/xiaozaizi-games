@@ -11,6 +11,7 @@ import { RewardScene } from './scenes/RewardScene';
 import { ParentScene } from './scenes/ParentScene';
 import { ArithScene } from './games/arith/ArithScene';
 import { CompareScene } from './games/compare/CompareScene';
+import { SequenceScene } from './games/sequence/SequenceScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -32,6 +33,7 @@ const config: Phaser.Types.Core.GameConfig = {
     MapScene,
     ArithScene,
     CompareScene,
+    SequenceScene,
     RewardScene,
     ParentScene,
   ],

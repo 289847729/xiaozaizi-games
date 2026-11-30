@@ -64,25 +64,25 @@ export default [
     },
   },
   {
-    name: 'GameSelectScene shows the enabled games in order (arith, compare)',
+    name: 'GameSelectScene shows the enabled games in order (arith, compare, sequence)',
     action: 'expect',
     expect: {
       expression: `scene('GameSelectScene').gameCards.map((c) => c.gameId).join(',')`,
-      equals: 'arith,compare',
+      equals: 'arith,compare,sequence',
     },
   },
   {
-    name: 'arith card is the first card (canvas x 715 → viewport 477)',
+    name: 'arith card is the first card (canvas x 470 → viewport 313)',
     action: 'expect',
     expect: {
       expression: `Math.round(scene('GameSelectScene').gameCards[0].button.x)`,
-      equals: 715,
+      equals: 470,
     },
   },
   {
     name: 'hover arith game card',
     action: 'move',
-    x: 477,
+    x: 313,
     y: 360,
   },
   { name: 'wait hover delay for arith game name', action: 'wait', ms: 450 },
@@ -102,7 +102,7 @@ export default [
   {
     name: 'click arith game card',
     action: 'click',
-    x: 477,
+    x: 313,
     y: 360,
   },
   // ── M3.5 §3.1：选玩法后先进闯关地图 ───────────────────────────────────────
@@ -1140,7 +1140,7 @@ export default [
     action: 'drag',
     from: { x: 1207, y: 660 },
     to: { x: 1207, y: 660 },
-    hold: 4500, // 游戏时钟在无界面慢帧下会落后于真实时间，按住时间留足余量
+    hold: 6500, // 游戏时钟在无界面慢帧下会落后于真实时间，按住时间留足余量
   },
   {
     name: 'ParentScene is active after the long press',
@@ -1152,7 +1152,7 @@ export default [
     name: 'parent page shows arith row "解锁到第 1 关" and BGM toggle ON by default',
     action: 'expect',
     expect: {
-      expression: `(() => { const p = scene('ParentScene'); return !!p.levelRows.arith && p.levelRows.arith.levelText.text.startsWith('解锁到第 1 关') && !!p.levelRows.compare && p.bgmToggleLabel.text === '开'; })()`,
+      expression: `(() => { const p = scene('ParentScene'); return !!p.levelRows.arith && p.levelRows.arith.levelText.text.startsWith('解锁到第 1 关') && !!p.levelRows.compare && !!p.levelRows.sequence && p.bgmToggleLabel.text === '开'; })()`,
       equals: true,
     },
   },
@@ -1510,6 +1510,194 @@ export default [
     action: 'waitFor',
     expression: `game.scene.isActive('MapScene') && scene('MapScene').animState === 'done' && scene('MapScene').nodeStates.join(',') === 'cleared,cleared,cleared,cleared'`,
     timeout: 8000,
+  },
+  // ── M5：数字接龙 ──────────────────────────────────────────────────────────
+  {
+    name: 'open the 数字接龙 map',
+    action: 'eval',
+    code: `for (const k of ['RewardScene', 'CompareScene', 'SequenceScene']) if (game.scene.isActive(k)) game.scene.stop(k); const data = { themeId: 'animals', gameId: 'sequence' }; if (game.scene.isActive('MapScene')) game.scene.getScene('MapScene').scene.restart(data); else game.scene.start('MapScene', data);`,
+  },
+  {
+    name: '数字接龙 map has 6 levels; only 第 1 关 open',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').nodeStates.join(',') === 'current,locked,locked,locked,locked,locked'`,
+    timeout: 3000,
+  },
+  { name: 'wait map render', action: 'wait', ms: 300 },
+  { name: 'map-sequence', action: 'screenshot' },
+  {
+    name: 'tap 数字接龙 第 1 关',
+    action: 'eval',
+    code: `const n = scene('MapScene').nodes[0]; n.emit('pointerdown'); n.emit('pointerup');`,
+  },
+  {
+    name: 'enters SequenceScene 第 1 关 and says "第一关，开始！"',
+    action: 'waitFor',
+    expression: `game.scene.isActive('SequenceScene') && scene('SequenceScene').level === 1 && game.registry.get('audioManager').spokenHistory.includes('level.start.1')`,
+    timeout: 5000,
+  },
+  {
+    name: 'load deterministic L2 question (4 5 ? 7 8)',
+    action: 'scene',
+    key: 'SequenceScene',
+    data: { themeId: 'animals', level: 2, forceQuestion: { game: 'sequence', level: 2, stones: [4, 5, null, 7, 8], answer: 6, options: [5, 6, 7] } },
+    settle: 400,
+  },
+  {
+    name: 'cards hidden and not clickable while the question is being read',
+    action: 'expect',
+    expect: { expression: `scene('SequenceScene').readyForAnswer === false && scene('SequenceScene').optionCards.every((c) => !c.visible && !c.input.enabled)`, equals: true },
+  },
+  {
+    name: 'L2 ready after "小熊猫要过河，空的荷叶是几？"',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').readyForAnswer === true && game.registry.get('audioManager').spokenHistory.includes('q.sequence.animals')`,
+    timeout: 8000,
+  },
+  { name: 'wait cards pop', action: 'wait', ms: 300 },
+  { name: 'sequence-l2', action: 'screenshot' },
+  {
+    name: 'L2 1st wrong: tap 7',
+    action: 'eval',
+    code: `const c = scene('SequenceScene').optionCards.find((x) => x.value === 7); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  {
+    name: 'demo reads 4, 5 then stops at the gap',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').demoStep === 'gap'`,
+    timeout: 10000,
+  },
+  { name: 'sequence-demo-gap', action: 'screenshot' },
+  {
+    name: 'demo finishes; wrong card faded, correct card glows',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').demoState === 'done' && scene('SequenceScene').optionCards.find((c) => c.value === 6).cardState === 'glow' && scene('SequenceScene').optionCards.find((c) => c.value === 7).cardState === 'disabled'`,
+    timeout: 6000,
+  },
+  {
+    name: 'demo voices: 我们一起来看看 → 四 → 五, and nothing after the gap; nothing cut off',
+    action: 'expect',
+    expect: { expression: `(() => { const r = (() => { const h = game.registry.get('audioManager').spokenHistory; let i = h.lastIndexOf('fb.look'); for (const k of ['num.4', 'num.5']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })(); const h = game.registry.get('audioManager').spokenHistory; const tail = h.slice(h.lastIndexOf('fb.look')); return r === 'in order' && !tail.includes('num.6') && !tail.includes('num.7') && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]' ? 'ok' : r + ' ' + tail.join(' '); })()`, equals: 'ok' },
+  },
+  {
+    name: 'tap the glowing 6',
+    action: 'eval',
+    code: `const c = scene('SequenceScene').optionCards.find((x) => x.value === 6); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  {
+    name: 'panda is hopping across the lily pads',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').hopCount >= 3`,
+    timeout: 6000,
+  },
+  { name: 'sequence-hop', action: 'screenshot' },
+  {
+    name: 'hops read 4 5 6 7 8, then "对啦！"; gray star',
+    action: 'waitFor',
+    expression: `(() => { const h = game.registry.get('audioManager').spokenHistory; let i = h.lastIndexOf('fb.look'); for (const k of ['num.4', 'num.5', 'num.4', 'num.5', 'num.6', 'num.7', 'num.8', 'fb.ok']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })() === 'in order' && scene('SequenceScene').starStates[0] === 'gray'`,
+    timeout: 10000,
+  },
+  {
+    name: 'load deterministic L3 question with the gap first (? 13 14 15 16)',
+    action: 'scene',
+    key: 'SequenceScene',
+    data: { themeId: 'animals', level: 3, forceQuestion: { game: 'sequence', level: 3, stones: [null, 13, 14, 15, 16], answer: 12, options: [11, 12, 13] } },
+    settle: 400,
+  },
+  {
+    name: 'L3 ready',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').readyForAnswer === true`,
+    timeout: 8000,
+  },
+  {
+    name: 'L3 1st wrong: tap 13',
+    action: 'eval',
+    code: `const c = scene('SequenceScene').optionCards.find((x) => x.value === 13); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  {
+    name: 'gap-first demo finishes',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').demoState === 'done'`,
+    timeout: 12000,
+  },
+  {
+    name: 'gap first: reads the 4 stones after it (13 14 15 16)',
+    action: 'expect',
+    expect: { expression: `(() => { const h = game.registry.get('audioManager').spokenHistory; let i = h.lastIndexOf('fb.look'); for (const k of ['num.13', 'num.14', 'num.15', 'num.16']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })()`, equals: 'in order' },
+  },
+  {
+    name: 'load deterministic L6 question (10 20 ? 40 50)',
+    action: 'scene',
+    key: 'SequenceScene',
+    data: { themeId: 'animals', level: 6, forceQuestion: { game: 'sequence', level: 6, stones: [10, 20, null, 40, 50], answer: 30, options: [29, 30, 40] } },
+    settle: 400,
+  },
+  {
+    name: 'L6 ready after "十个十个地数，空的荷叶是几？"',
+    action: 'waitFor',
+    expression: `scene('SequenceScene').readyForAnswer === true && game.registry.get('audioManager').spokenHistory.includes('q.sequence.tens.animals')`,
+    timeout: 8000,
+  },
+  {
+    name: 'L6 answer 30 on the first try',
+    action: 'eval',
+    code: `const c = scene('SequenceScene').optionCards.find((x) => x.value === 30); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  {
+    name: 'L6 hops read 10 20 30 40 50; gold star',
+    action: 'waitFor',
+    expression: `(() => { const h = game.registry.get('audioManager').spokenHistory; let i = h.lastIndexOf('q.sequence.tens.animals'); for (const k of ['num.10', 'num.20', 'num.30', 'num.40', 'num.50']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })() === 'in order' && scene('SequenceScene').starStates[0] === 'gold'`,
+    timeout: 12000,
+  },
+  // 数字接龙 L1~L6 各完整玩一局
+  ...[1, 2, 3, 4, 5, 6].flatMap((lvl) => [
+    {
+      name: `close the previous page before 数字接龙 L${lvl}`,
+      action: 'eval',
+      code: `for (const k of ['RewardScene', 'MapScene']) if (game.scene.isActive(k)) game.scene.stop(k);`,
+    },
+    {
+      name: `launch SequenceScene L${lvl}`,
+      action: 'scene',
+      key: 'SequenceScene',
+      data: { themeId: 'animals', level: lvl },
+      settle: 300,
+    },
+    {
+      name: `数字接龙 L${lvl}: answer all 5 correctly`,
+      action: 'repeat',
+      times: 5,
+      steps: [
+        {
+          name: `数字接龙 L${lvl} wait question ready`,
+          action: 'waitFor',
+          expression: `game.scene.isActive('SequenceScene') && scene('SequenceScene').readyForAnswer === true && scene('SequenceScene').results[scene('SequenceScene').questionIndex] === null`,
+          timeout: 15000,
+        },
+        {
+          name: `数字接龙 L${lvl} no automatic voice cut off`,
+          action: 'expect',
+          expect: { expression: `JSON.stringify(game.registry.get('audioManager').interruptedKeys)`, equals: '[]' },
+        },
+        {
+          name: `数字接龙 L${lvl} tap the answer`,
+          action: 'eval',
+          code: `const s = scene('SequenceScene'); const c = s.optionCards.find((x) => x.value === s.currentQuestion.answer); c.emit('pointerdown'); c.emit('pointerup');`,
+        },
+      ],
+    },
+    {
+      name: `数字接龙 L${lvl} reaches RewardScene with 继续`,
+      action: 'waitFor',
+      expression: `game.scene.isActive('RewardScene') && !game.scene.isActive('SequenceScene') && scene('RewardScene').actionLabel === '继续'`,
+      timeout: 20000,
+    },
+  ]),
+  {
+    name: '数字接龙 1~6 关 all cleared',
+    action: 'expect',
+    expect: { expression: `JSON.stringify(game.registry.get('progressStore').getGameProgress('sequence'), ['level', 'cleared'])`, equals: '{"level":6,"cleared":[1,2,3,4,5,6]}' },
   },
   {
     name: '§6.3 advance guard never fired (advanceGuardFiredCount === 0)',

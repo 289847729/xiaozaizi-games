@@ -120,6 +120,8 @@ export class PreloadScene extends Phaser.Scene {
       'q.compare.smaller',
       'q.compare.tens',
       'q.compare.ones',
+      'q.sequence.animals',
+      'q.sequence.tens.animals',
       'map.locked',
       'map.soon',
       'map.unlock',

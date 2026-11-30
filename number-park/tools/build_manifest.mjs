@@ -129,6 +129,9 @@ function buildManifest() {
     manifest[`cmp.${big}.${small}`] = `${toZhNumber(big)}比${toZhNumber(small)}大！`;
     manifest[`cmp.${small}.${big}`] = `${toZhNumber(small)}比${toZhNumber(big)}小！`;
   }
+  // M5：数字接龙（§4.3 v2.5）。其他主题在 M6 加入
+  manifest['q.sequence.animals'] = '小熊猫要过河，空的荷叶是几？';
+  manifest['q.sequence.tens.animals'] = '十个十个地数，空的荷叶是几？';
   // v2.4（M3.5）：闯关地图
   for (let n = 1; n <= 7; n++) {
     manifest[`map.level.${n}`] = `第${toZhNumber(n)}关`;

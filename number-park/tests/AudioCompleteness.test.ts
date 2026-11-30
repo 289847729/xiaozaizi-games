@@ -110,6 +110,14 @@ describe('AudioCompleteness (M3)', () => {
     expect(manifest['cmp.5.8']).toBe('五比八小！');
   });
 
+  it('M5：数字接龙题目语音和 1~100 读数语音都在清单里且 mp3 存在', () => {
+    const manifest = rawManifest as Record<string, string>;
+    for (const key of ['q.sequence.animals', 'q.sequence.tens.animals', 'nav.game.sequence']) {
+      assertAudioExists(manifest, key);
+    }
+    for (let n = 1; n <= 100; n++) assertAudioExists(manifest, `num.${n}`);
+  });
+
   it('M4：L5~L7 每道题讲解要用的语音都在清单里且 mp3 存在（与 EquationDemo 的拼接一致）', () => {
     const manifest = rawManifest as Record<string, string>;
     let checked = 0;
