@@ -5,9 +5,11 @@ import type { ProgressStore } from '../core/ProgressStore';
 import type { GameId } from '../games/types';
 import { BigButton } from '../ui/BigButton';
 
-/** 家长页每行高度与行距。 */
-const ROW_HEIGHT = 180;
-const ROW_STEP = ROW_HEIGHT + 20;
+/** 家长页每行高度与行距（M3.2 审核：行高 ≥ 170px）。行数随已上线玩法增加，面板高度跟着算。 */
+const ROW_HEIGHT = 170;
+const ROW_STEP = ROW_HEIGHT + 14;
+const PANEL_HEADER = 170;
+const PANEL_FOOTER = 170;
 
 /** 家长页数据：从哪个场景进入，关闭时就回哪里。 */
 export interface ParentSceneData {
@@ -17,8 +19,9 @@ export interface ParentSceneData {
 
 /** §7 家长页（目前做「解锁到第 N 关」与「背景音乐开关」；统计、重置、时长提醒、Cmd+Q 提示留到 M7）。 */
 export class ParentScene extends Phaser.Scene {
-  public levelRows: Partial<Record<GameId, { levelText: Phaser.GameObjects.Text }>> = {};
+  public levelRows: Partial<Record<GameId, { levelText: Phaser.GameObjects.Text; minusButton: BigButton; plusButton: BigButton }>> = {};
   public bgmToggleLabel?: Phaser.GameObjects.Text;
+  public bgmToggle?: BigButton;
   public closeButton?: BigButton;
 
   private progress!: ProgressStore;
@@ -44,7 +47,8 @@ export class ParentScene extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x0f172a, 0.55).setOrigin(0);
 
     const panelW = 1180;
-    const panelH = 760;
+    const rowCount = ENABLED_GAMES.length + 1;
+    const panelH = Math.min(height - 20, PANEL_HEADER + rowCount * ROW_STEP + PANEL_FOOTER);
     const px = width / 2;
     const py = height / 2;
     const panel = this.add.graphics();
@@ -72,7 +76,7 @@ export class ParentScene extends Phaser.Scene {
 
     // 解锁到第 N 关：每个已上线玩法一行
     // M3.2 审核：每行高 ROW_HEIGHT（≥ 170px），140px 的按钮在行内垂直居中，行与说明文字不重叠
-    const rowStartY = py - panelH / 2 + 170 + ROW_HEIGHT / 2;
+    const rowStartY = py - panelH / 2 + PANEL_HEADER + ROW_HEIGHT / 2;
     ENABLED_GAMES.forEach((gameId, idx) => {
       this.createLevelRow(gameId, px, rowStartY + idx * ROW_STEP);
     });
@@ -128,9 +132,7 @@ export class ParentScene extends Phaser.Scene {
         lineSpacing: 10,
       })
       .setOrigin(0, 0.5);
-    this.levelRows[gameId] = { levelText };
-
-    const makeArrow = (dir: -1 | 1, x: number) => {
+    const makeArrow = (dir: -1 | 1, x: number): BigButton => {
       const enabled = dir === -1 ? level > 1 : level < maxLevel;
       const btn = new BigButton(this, {
         x,
@@ -152,10 +154,12 @@ export class ParentScene extends Phaser.Scene {
       arrow.fillTriangle(tipX, 0, backX, -24, backX, 24);
       btn.add(arrow);
       if (!enabled) btn.setDisabled(true);
+      return btn;
     };
 
-    makeArrow(-1, cx + 280);
-    makeArrow(1, cx + 440);
+    const minusButton = makeArrow(-1, cx + 280);
+    const plusButton = makeArrow(1, cx + 440);
+    this.levelRows[gameId] = { levelText, minusButton, plusButton };
   }
 
   private createBgmToggle(cx: number, y: number): void {
@@ -195,6 +199,7 @@ export class ParentScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     toggle.add(this.bgmToggleLabel);
+    this.bgmToggle = toggle;
   }
 
   private adjustLevel(gameId: GameId, dir: -1 | 1): void {
@@ -231,7 +236,12 @@ export class ParentScene extends Phaser.Scene {
 
   /** 与 §4.1.1 分级表一致的“这一级练什么”。 */
   private getLevelDescription(gameId: GameId, level: number): string {
-    if (gameId !== 'arith') return '分级待实现';
+    if (gameId === 'compare') {
+      return ['10 以内比大小', '20 以内比大小（有点）', '20 以内比大小', '100 以内比大小'][level - 1] ?? '';
+    }
+    if (gameId === 'sequence') {
+      return ['1~10 填最后一个', '1~10 填中间', '1~20 接龙', '两位数不跨十', '两位数跨十', '十个十个地数'][level - 1] ?? '';
+    }
     switch (level) {
       case 1:
         return '5 以内加法';

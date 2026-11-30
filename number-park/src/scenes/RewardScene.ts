@@ -155,7 +155,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private replay(themeId: ThemeId, gameId: GameId, level: number | undefined): void {
-    const target = gameId === 'arith' ? SCENE_KEYS.ARITH : undefined;
+    const target = { arith: SCENE_KEYS.ARITH, compare: SCENE_KEYS.COMPARE, sequence: SCENE_KEYS.SEQUENCE }[gameId];
     if (target && this.scene.manager.keys[target]) {
       this.scene.start(target, { themeId, level });
     } else {

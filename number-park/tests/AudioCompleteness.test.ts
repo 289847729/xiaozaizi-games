@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { enumerateArithPairs } from '../src/games/arith/generator';
+import { compareVoiceKeys } from '../src/games/compare/generator';
 import { animalsTheme } from '../src/themes/animals';
 import rawManifest from '../tools/audio-manifest.json';
 
@@ -95,6 +96,18 @@ describe('AudioCompleteness (M3)', () => {
     expect(files.some((f) => f.startsWith('q.count.'))).toBe(false);
     expect(files.some((f) => f.startsWith('total.'))).toBe(false);
     expect(files.some((f) => f.startsWith('count.prompt.'))).toBe(false);
+  });
+
+  it('M5：比一比题目、讲解和全部答对语音都在清单里且 mp3 存在（与出题器一致）', () => {
+    const manifest = rawManifest as Record<string, string>;
+    for (const key of ['q.compare.bigger', 'q.compare.smaller', 'q.compare.tens', 'q.compare.ones', 'nav.game.compare']) {
+      assertAudioExists(manifest, key);
+    }
+    const keys = compareVoiceKeys();
+    expect(keys.length).toBeGreaterThan(600);
+    for (const key of keys) assertAudioExists(manifest, key);
+    expect(manifest['cmp.8.5']).toBe('八比五大！');
+    expect(manifest['cmp.5.8']).toBe('五比八小！');
   });
 
   it('M4：L5~L7 每道题讲解要用的语音都在清单里且 mp3 存在（与 EquationDemo 的拼接一致）', () => {

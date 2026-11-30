@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
 import { probeUltramanAssets } from './tools/probe-private-theme.mjs';
 
@@ -43,6 +44,8 @@ function contentSecurityPolicy(): Plugin {
 
 export default defineConfig({
   base: './',
+  // 出题器测试一次跑几千关，机器忙时会超过默认的 5 秒
+  test: { testTimeout: 30000 },
   plugins: [privateThemeProbePlugin(), contentSecurityPolicy()],
   build: {
     target: 'es2022',

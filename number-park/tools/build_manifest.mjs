@@ -105,6 +105,30 @@ function buildManifest() {
   for (let n = 11; n <= 19; n++) {
     manifest[`hint.split.${n}`] = `${toZhNumber(n)}，分成十和${toZhNumber(n - 10)}`;
   }
+  // M5：比一比（§4.2 v2.5）。题库与 src/games/compare/generator.ts 一致，由 AudioCompleteness 测试核对
+  manifest['q.compare.bigger'] = '哪个数大？';
+  manifest['q.compare.smaller'] = '哪个数小？';
+  manifest['q.compare.tens'] = '先看前面的数字';
+  manifest['q.compare.ones'] = '前面一样，再看后面的数字';
+  const comparePairs = new Set();
+  const addPair = (x, y) => {
+    if (x !== y) comparePairs.add(`${Math.min(x, y)}:${Math.max(x, y)}`);
+  };
+  for (let x = 1; x <= 20; x++) for (let y = x + 1; y <= 20; y++) addPair(x, y);
+  for (let x = 1; x <= 9; x++) for (let y = x + 1; y <= 9; y++) addPair(x * 10 + y, y * 10 + x);
+  for (let t = 2; t <= 9; t++) for (const [o1, o2] of [[1, 7], [2, 9], [3, 5], [4, 8], [0, 6]]) addPair(t * 10 + o1, t * 10 + o2);
+  for (let t1 = 2; t1 <= 8; t1++) {
+    for (let t2 = t1 + 1; t2 <= Math.min(9, t1 + 3); t2++) {
+      addPair(t1 * 10 + 9, t2 * 10 + 1);
+      addPair(t1 * 10 + 8, t2 * 10 + 2);
+    }
+  }
+  for (const [x, y] of [[9, 21], [8, 35], [7, 52], [6, 14], [9, 90], [5, 50], [3, 30], [4, 40]]) addPair(x, y);
+  for (const pair of comparePairs) {
+    const [small, big] = pair.split(':').map(Number);
+    manifest[`cmp.${big}.${small}`] = `${toZhNumber(big)}比${toZhNumber(small)}大！`;
+    manifest[`cmp.${small}.${big}`] = `${toZhNumber(small)}比${toZhNumber(big)}小！`;
+  }
   // v2.4（M3.5）：闯关地图
   for (let n = 1; n <= 7; n++) {
     manifest[`map.level.${n}`] = `第${toZhNumber(n)}关`;

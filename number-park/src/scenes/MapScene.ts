@@ -20,7 +20,11 @@ export interface MapSceneData {
 }
 
 /** 每个玩法的做题场景。 */
-const GAME_SCENES: Partial<Record<GameId, string>> = { arith: SCENE_KEYS.ARITH };
+const GAME_SCENES: Partial<Record<GameId, string>> = {
+  arith: SCENE_KEYS.ARITH,
+  compare: SCENE_KEYS.COMPARE,
+  sequence: SCENE_KEYS.SEQUENCE,
+};
 const GAME_TITLES: Record<GameId, string> = { arith: '加减法', compare: '比一比', sequence: '数字接龙' };
 
 /** 关卡点位置（1920×1080）：小路从左下弯到右上。 */
@@ -50,6 +54,7 @@ export class MapScene extends Phaser.Scene {
   private theme!: ThemeConfig;
   private gameId: GameId = 'arith';
   private animals: Phaser.GameObjects.Image[] = [];
+  private positions: ReadonlyArray<{ x: number; y: number }> = NODE_POSITIONS;
   private pulseRing?: Phaser.GameObjects.Graphics;
 
   constructor() {
@@ -99,7 +104,11 @@ export class MapScene extends Phaser.Scene {
     };
 
     this.add.image(width / 2, height / 2, `${this.theme.id}-bg`).setDisplaySize(width, height).setDepth(-30);
-    const positions = NODE_POSITIONS.slice(0, total);
+    // 关卡少于 7 个时从 7 个位置里均匀挑，小路照样铺满整张地图
+    const positions = Array.from({ length: total }, (_, i) =>
+      NODE_POSITIONS[total === 1 ? 0 : Math.round((i * (NODE_POSITIONS.length - 1)) / (total - 1))],
+    );
+    this.positions = positions;
     this.drawPath(positions);
     if (this.theme.map?.decor === 'zoo') this.drawZooDecor();
 
@@ -197,7 +206,7 @@ export class MapScene extends Phaser.Scene {
 
     if (unlockLevel) {
       const node = this.nodes[unlockLevel - 1];
-      const target = NODE_POSITIONS[unlockLevel - 1];
+      const target = this.positions[unlockLevel - 1];
       this.time.delayedCall(t, () => node.shakeLock(2));
       this.time.delayedCall(t + 400, () => {
         if (node.badge) {

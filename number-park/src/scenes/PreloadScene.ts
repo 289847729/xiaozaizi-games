@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import { FONT_UI, MUSIC_CONFIG, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
+import { compareVoiceKeys } from '../games/compare/generator';
+
+const COMPARE_VOICE_KEYS = compareVoiceKeys();
 
 /** 预加载场景：加载可用主题图片与通用数字/导航/符号/动作/音效音频，显示柔和进度条。 */
 export class PreloadScene extends Phaser.Scene {
@@ -88,6 +91,10 @@ export class PreloadScene extends Phaser.Scene {
     for (let n = 11; n <= 20; n++) {
       this.load.audio(`count.tenframe.${n}`, `audio/common/count.tenframe.${n}.mp3`);
     }
+    // M5：比一比答对语音（只加载会出现的组合）
+    for (const key of COMPARE_VOICE_KEYS) {
+      this.load.audio(key, `audio/common/${key}.mp3`);
+    }
     // M4：凑十法、破十法讲解
     for (let n = 1; n <= 9; n++) {
       this.load.audio(`hint.maketen.${n}`, `audio/common/hint.maketen.${n}.mp3`);
@@ -109,6 +116,10 @@ export class PreloadScene extends Phaser.Scene {
       'fb.wrong.1',
       'fb.wrong.2',
       'fb.wrong.3',
+      'q.compare.bigger',
+      'q.compare.smaller',
+      'q.compare.tens',
+      'q.compare.ones',
       'map.locked',
       'map.soon',
       'map.unlock',

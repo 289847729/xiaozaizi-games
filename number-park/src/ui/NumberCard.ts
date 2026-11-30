@@ -11,6 +11,8 @@ export interface NumberCardOptions {
   width?: number;
   height?: number;
   accentColor?: number;
+  /** 数字字号；缺省按卡片大小取 96 或 118。 */
+  fontSize?: number;
   onSelect?: (value: number, card: NumberCard) => void;
 }
 
@@ -44,7 +46,7 @@ export class NumberCard extends Phaser.GameObjects.Container {
     this.bg = scene.add.graphics();
     this.drawCard(0xfffdf7, this.accentColor, 6);
 
-    const fontSize = this.value >= 100 || this.cardHeight <= 170 ? 96 : 118;
+    const fontSize = options.fontSize ?? (this.value >= 100 || this.cardHeight <= 170 ? 96 : 118);
     this.numText = scene.add
       .text(0, -4, String(this.value), {
         fontFamily: FONT_NUMBER,
@@ -165,6 +167,12 @@ export class NumberCard extends Phaser.GameObjects.Container {
     } else {
       this.drawCard(0xfffdf7, this.accentColor, 6);
     }
+    return this;
+  }
+
+  /** 讲解时用叠加的数字代替卡上的数字（比一比第 4 关高亮十位、个位）。 */
+  setNumberAlpha(alpha: number): this {
+    this.numText.setAlpha(alpha);
     return this;
   }
 
