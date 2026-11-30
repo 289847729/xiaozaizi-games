@@ -24,9 +24,11 @@ export function enumerateSequenceShapes(level: number): SequenceShape[] {
   const out: SequenceShape[] = [];
   const push = (start: number, gap: number, step: 1 | 10 = 1) => out.push({ start, step, gap });
   if (lvl === 1) {
-    for (let s = 1; s <= 6; s++) push(s, 4);
-  } else if (lvl === 2) {
+    // v2.6：空位在中间（第 2~4 块），前后都有数可以看
     for (let s = 1; s <= 6; s++) for (let g = 1; g <= 3; g++) push(s, g);
+  } else if (lvl === 2) {
+    // v2.6：空位任意，包括第一块（要倒着想“前一个数”）和最后一块
+    for (let s = 1; s <= 6; s++) for (let g = 0; g < STONE_COUNT; g++) push(s, g);
   } else if (lvl === 3) {
     for (let s = 1; s <= 16; s++) for (let g = 0; g < STONE_COUNT; g++) push(s, g);
   } else if (lvl === 4) {
@@ -88,7 +90,7 @@ function toQuestion(level: number, shape: SequenceShape, rng: Rng): SequenceQues
 
 /**
  * 一次生成一关 5 道题（纯函数）：一关内不重复，和上一关最多重复 2 道。
- * L1 只有 6 种题，凑不满时再从上一关的题里补（仍然一关内不重复）。
+ * 某级别题目太少凑不满时，再从上一关的题里补（仍然一关内不重复）。
  */
 export function generateSequenceRound(level: number, rng: Rng, previousSignatures: readonly string[] = []): SequenceQuestion[] {
   const prev = new Set(previousSignatures);

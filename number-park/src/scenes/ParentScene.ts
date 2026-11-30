@@ -240,7 +240,7 @@ export class ParentScene extends Phaser.Scene {
       return ['10 以内比大小', '20 以内比大小（有点）', '20 以内比大小', '100 以内比大小'][level - 1] ?? '';
     }
     if (gameId === 'sequence') {
-      return ['1~10 填最后一个', '1~10 填中间', '1~20 接龙', '两位数不跨十', '两位数跨十', '十个十个地数'][level - 1] ?? '';
+      return ['1~10 填中间', '1~10 任意位置', '1~20 接龙', '两位数不跨十', '两位数跨十', '十个十个地数'][level - 1] ?? '';
     }
     switch (level) {
       case 1:

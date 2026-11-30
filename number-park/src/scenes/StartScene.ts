@@ -1,19 +1,21 @@
 import Phaser from 'phaser';
-import { FONT_NUMBER, FONT_UI, PARENT_GEAR_HOLD_MS, REGISTRY_KEYS, SCENE_KEYS } from '../config';
+import { FONT_NUMBER, FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import { BigButton } from '../ui/BigButton';
+import { ParentGear } from '../ui/ParentGear';
 
 /** 开始页：一个大大的“开始”按钮与主角，点击后解锁音频并尝试进入全屏。 */
 export class StartScene extends Phaser.Scene {
   public startButton?: BigButton;
-  /** §7 家长入口：右下角小齿轮（v2.4 调大调清楚），长按 3 秒进入家长页。 */
-  public gearButton?: BigButton;
-  public gearHoldProgress = 0;
-
-  private gearRing?: Phaser.GameObjects.Graphics;
-  private gearHoldTimer?: Phaser.Time.TimerEvent;
-  private gearHoldStart = 0;
+  /** §7 家长入口：右下角齿轮（v2.6 再调大，单击有提示），长按 3 秒进入家长页。 */
+  public parentGear?: ParentGear;
+  get gearButton(): BigButton | undefined {
+    return this.parentGear?.button;
+  }
+  get gearHoldProgress(): number {
+    return this.parentGear?.holdProgress ?? 0;
+  }
 
   constructor() {
     super(SCENE_KEYS.START);
@@ -114,95 +116,7 @@ export class StartScene extends Phaser.Scene {
     this.input.keyboard?.once('keydown-SPACE', () => this.enterGame());
     this.input.keyboard?.once('keydown-ENTER', () => this.enterGame());
 
-    this.createParentGear(width, height);
-    this.events.once('shutdown', () => this.cancelGearHold());
-  }
-
-  /** §7 家长入口：右下角小齿轮，长按 PARENT_GEAR_HOLD_MS（3 秒）才触发，期间显示进度圈。 */
-  private createParentGear(width: number, height: number): void {
-    // BigButton 最小 140×140，整体缩到 0.52 → 显示直径约 72px，不透明，白底深灰齿轮
-    const gear = new BigButton(this, {
-      x: width - 110,
-      y: height - 90,
-      width: 140,
-      height: 140,
-      radius: 70,
-      fillColor: 0xffffff,
-      shadowColor: 0xcbd5e1,
-      borderColor: 0x94a3b8,
-      borderWidth: 6,
-      onClick: () => {
-        /* 单击不进入家长页，必须长按 */
-      },
-    });
-    gear.setScale(0.52);
-
-    const icon = this.add.graphics();
-    icon.fillStyle(0x475569, 1);
-    icon.fillCircle(0, 0, 40);
-    for (let i = 0; i < 8; i++) {
-      const ang = (Math.PI * 2 * i) / 8;
-      icon.fillRect(Math.cos(ang) * 42 - 10, Math.sin(ang) * 42 - 10, 20, 20);
-    }
-    icon.fillStyle(0xffffff, 1);
-    icon.fillCircle(0, 0, 17);
-    gear.add(icon);
-
-    this.gearRing = this.add
-      .graphics()
-      .setPosition(width - 110, height - 90)
-      .setVisible(false);
-    this.gearButton = gear;
-    this.gearHoldProgress = 0;
-
-    // BigButton 的单击会在 pointerup 触发；长按逻辑挂在外层容器的 pointer 事件上
-    // 悬停放大会把缩放改成 1.05，一并去掉，齿轮保持约 72px
-    gear.off('pointerover');
-    gear.off('pointerout');
-    gear.off('pointerdown');
-    gear.off('pointerup');
-    gear.on('pointerdown', () => this.beginGearHold(), this);
-    gear.on('pointerout', () => this.cancelGearHold(), this);
-    gear.on('pointerup', () => this.cancelGearHold(), this);
-  }
-
-  private beginGearHold(): void {
-    this.cancelGearHold();
-    this.gearHoldStart = this.time.now;
-    this.gearRing?.clear().setVisible(true);
-    const ring = this.gearRing!;
-    const radius = 44;
-
-    this.gearHoldTimer = this.time.addEvent({
-      delay: 50,
-      repeat: Math.ceil(PARENT_GEAR_HOLD_MS / 50),
-      callback: () => {
-        const elapsed = this.time.now - this.gearHoldStart;
-        const progress = Math.min(1, elapsed / PARENT_GEAR_HOLD_MS);
-        this.gearHoldProgress = progress;
-        ring.clear();
-        ring.lineStyle(6, 0x38bdf8, 1);
-        ring.beginPath();
-        ring.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress, false);
-        ring.strokePath();
-        if (progress >= 1) {
-          this.cancelGearHold();
-          this.openParentPage();
-        }
-      },
-    });
-  }
-
-  private cancelGearHold(): void {
-    this.gearHoldTimer?.remove(false);
-    this.gearHoldTimer = undefined;
-    this.gearHoldProgress = 0;
-    this.gearRing?.clear().setVisible(false);
-  }
-
-  private openParentPage(): void {
-    AudioManager.get(this).playSfx('sfx.click');
-    this.scene.stop().start(SCENE_KEYS.PARENT, { returnTo: SCENE_KEYS.START });
+    this.parentGear = new ParentGear(this, { x: width - 110, y: height - 100, returnTo: SCENE_KEYS.START });
   }
 
   private enterGame(): void {

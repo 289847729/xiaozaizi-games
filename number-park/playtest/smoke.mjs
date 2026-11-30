@@ -1112,10 +1112,10 @@ export default [
     settle: 400,
   },
   {
-    name: 'v2.4: parent gear at bottom-right is opaque and about 72px across (easy for parents to find)',
+    name: 'v2.6: parent gear at bottom-right is opaque and about 112px across (easy for parents to find)',
     action: 'expect',
     expect: {
-      expression: `(() => { const g = scene('StartScene').gearButton; return !!g && g.alpha === 1 && Math.abs(g.hitWidth * g.scaleX - 72) <= 2; })()`,
+      expression: `(() => { const g = scene('StartScene').gearButton; return !!g && g.alpha === 1 && Math.abs(g.hitWidth * g.scaleX - 112) <= 2; })()`,
       equals: true,
     },
   },
@@ -1128,10 +1128,10 @@ export default [
   { name: 'wait after short click', action: 'wait', ms: 600 },
   { name: 'start-page-gear', action: 'screenshot' },
   {
-    name: 'still on StartScene after short click',
+    name: 'still on StartScene after short click, and the 家长请长按 3 秒 hint popped up',
     action: 'expect',
     expect: {
-      expression: `game.scene.isActive('StartScene') && !game.scene.isActive('ParentScene')`,
+      expression: `game.scene.isActive('StartScene') && !game.scene.isActive('ParentScene') && scene('StartScene').parentGear.hintShown === true`,
       equals: true,
     },
   },
@@ -1215,6 +1215,39 @@ export default [
     timeout: 3000,
   },
   { name: 'map-parent-unlocked', action: 'screenshot' },
+  // v2.6：地图右下角也有家长齿轮，长按进家长页，完成后回到同一张地图
+  {
+    name: 'v2.6: map has a parent gear, same size as the start page one',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const g = scene('MapScene').parentGear?.button; return !!g && g.alpha === 1 && Math.abs(g.hitWidth * g.scaleX - 112) <= 2; })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'press and hold the map gear (opens parent page)',
+    action: 'drag',
+    from: { x: 1207, y: 653 },
+    to: { x: 1207, y: 653 },
+    hold: 6500,
+  },
+  {
+    name: 'ParentScene is active after the long press on the map gear',
+    action: 'waitFor',
+    expression: `game.scene.isActive('ParentScene') && !game.scene.isActive('MapScene')`,
+    timeout: 3000,
+  },
+  {
+    name: 'close the parent page opened from the map',
+    action: 'eval',
+    code: `const b = scene('ParentScene').closeButton; b.emit('pointerdown'); b.emit('pointerup');`,
+  },
+  {
+    name: 'returns to the same map (arith), nodes unchanged',
+    action: 'waitFor',
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').gameId === 'arith' && scene('MapScene').nodeStates.join(',') === 'unlocked,current,locked,locked,locked,locked,locked' && scene('MapScene').animState === 'idle'`,
+    timeout: 3000,
+  },
   {
     name: 'tap 第 2 关 on the map and record every generated question',
     action: 'eval',

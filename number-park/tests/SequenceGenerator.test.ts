@@ -21,11 +21,10 @@ describe('数字接龙出题器（§4.3 v2.5）', () => {
           const tensOf = (n: number) => Math.floor(n / 10);
           if (level === 1) {
             expect(vs[4]).toBeLessThanOrEqual(10);
-            expect(gap).toBe(4);
+            expect(gap).toBeGreaterThanOrEqual(1); // v2.6：空位在中间
+            expect(gap).toBeLessThanOrEqual(3);
           } else if (level === 2) {
             expect(vs[4]).toBeLessThanOrEqual(10);
-            expect(gap).toBeGreaterThanOrEqual(1);
-            expect(gap).toBeLessThanOrEqual(3);
           } else if (level === 3) {
             expect(vs[0]).toBeGreaterThanOrEqual(1);
             expect(vs[4]).toBeLessThanOrEqual(20);
@@ -72,7 +71,7 @@ describe('数字接龙出题器（§4.3 v2.5）', () => {
     expect(sequenceDistractors(1, 1)).toEqual([2, 3]); // 0 不在范围内，补 +2
   });
 
-  it('一关 5 题互不重复，和上一关最多重复 2 道（L1 只有 6 种题时允许多重复，但仍满 5 题）', () => {
+  it('一关 5 题互不重复，和上一关最多重复 2 道', () => {
     for (let level = 1; level <= 6; level++) {
       const rng = createSeededRng(level + 100);
       let prev: string[] = [];
@@ -80,7 +79,7 @@ describe('数字接龙出题器（§4.3 v2.5）', () => {
         const sigs = generateSequenceRound(level, rng, prev).map(sequenceSignature);
         expect(sigs).toHaveLength(5);
         expect(new Set(sigs).size).toBe(5);
-        if (level > 1) expect(sigs.filter((s) => prev.includes(s)).length).toBeLessThanOrEqual(2);
+        expect(sigs.filter((s) => prev.includes(s)).length).toBeLessThanOrEqual(2);
         prev = sigs;
       }
     }

@@ -8,6 +8,7 @@ import type { GameId } from '../games/types';
 import type { ThemeConfig, ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
 import { LevelNode } from '../ui/LevelNode';
+import { ParentGear } from '../ui/ParentGear';
 import type { LevelNodeState } from '../core/DifficultyEngine';
 
 export interface MapSceneData {
@@ -45,6 +46,8 @@ const MASCOT_SIZE = 130;
 export class MapScene extends Phaser.Scene {
   public nodes: LevelNode[] = [];
   public homeButton?: BigButton;
+  /** §7 v2.6：地图右下角也放家长齿轮，发现关卡太简单时不用退回首页 */
+  public parentGear?: ParentGear;
   public mascot?: Phaser.GameObjects.Image;
   /** 过关 / 解锁动画：idle = 本次没有动画。 */
   public animState: 'idle' | 'running' | 'done' = 'idle';
@@ -113,6 +116,12 @@ export class MapScene extends Phaser.Scene {
     if (this.theme.map?.decor === 'zoo') this.drawZooDecor();
 
     this.homeButton = this.createHomeButton();
+    this.parentGear = new ParentGear(this, {
+      x: width - 110,
+      y: height - 100,
+      returnTo: SCENE_KEYS.MAP,
+      returnData: { themeId: this.theme.id, gameId: this.gameId },
+    });
     this.renderHeader(width / 2, 108);
 
     positions.forEach((p, i) => {
