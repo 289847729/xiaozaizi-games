@@ -34,6 +34,11 @@
  *   --browser PATH     Use a specific Chromium binary instead of Playwright's own
  *                      download. Also read from PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH.
  *
+ * Environment:
+ *   PLAYTEST_SLOW=N    Slow-machine mode for servers without a GPU (software WebGL):
+ *                      --settle and every waitFor timeout are multiplied by N, and a low
+ *                      frame rate is reported as a warning instead of a failure.
+ *
  * Exit codes: 0 = all checks passed, 1 = check failures, 2 = harness error.
  */
 
@@ -43,6 +48,9 @@ import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
+
+// Slow-machine factor (PLAYTEST_SLOW). 1 = normal; only timing allowances change, never the checks themselves.
+const SLOW = Math.max(1, Number(process.env.PLAYTEST_SLOW) || 1);
 
 // ── CLI parsing ───────────────────────────────────────────────────────────────
 
@@ -87,7 +95,7 @@ function parseArgs(argv) {
     else throw new Error(`Unknown option: ${a}`);
   }
   opts.project = path.resolve(opts.project);
-  opts.settle = Number(opts.settle);
+  opts.settle = Number(opts.settle) * SLOW;
   opts.timeout = Number(opts.timeout);
   opts.repeat = Math.max(1, Number(opts.repeat));
   opts.slowmo = Math.max(0, Number(opts.slowmo));
@@ -516,7 +524,7 @@ async function runSteps(ctx, steps) {
       // Poll until true. "The enemy should die within 5 seconds" is a timing claim,
       // and a fixed wait either flakes or wastes time.
       case 'waitFor': {
-        const timeout = step.timeout ?? 5000;
+        const timeout = (step.timeout ?? 5000) * SLOW;
         const poll = step.poll ?? 100;
         const started = Date.now();
         let met = false;
@@ -622,6 +630,7 @@ async function main() {
   log(`Mode:    ${opts.mode}${opts.device ? ` (device: ${opts.device})` : ''}`);
   if (opts.repeat > 1) log(`Repeat:  ${opts.repeat} runs (flake detection)`);
   if (opts.seed !== null) log(`Seed:    ${opts.seed}`);
+  if (SLOW > 1) log(`Slow:    PLAYTEST_SLOW=${SLOW} (settle and waitFor timeouts x${SLOW}, low fps is a warning)`);
   log('');
 
   const device = opts.device ? DEVICES[opts.device] : null;
@@ -771,8 +780,9 @@ async function main() {
       const fps = await page.evaluate(SAMPLE_FPS(1500));
       report.fps = fps;
       if (fps && fps.samples > 5) {
-        const status = fps.p5 >= 50 ? 'pass' : fps.p5 >= 30 ? 'warn' : 'fail';
-        record('frame rate', status, `median ${fps.median} fps, 5th pct ${fps.p5} fps (${fps.samples} frames)`);
+        let status = fps.p5 >= 50 ? 'pass' : fps.p5 >= 30 ? 'warn' : 'fail';
+        if (SLOW > 1 && status === 'fail') status = 'warn'; // 无 GPU 的软件渲染，帧率反映的是机器不是游戏
+        record('frame rate', status, `median ${fps.median} fps, 5th pct ${fps.p5} fps (${fps.samples} frames)${SLOW > 1 ? ` [PLAYTEST_SLOW=${SLOW}]` : ''}`);
       } else {
         record('frame rate', 'fail', 'game loop produced no frames — the update loop is stalled');
       }

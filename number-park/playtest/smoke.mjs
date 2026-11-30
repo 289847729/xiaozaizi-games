@@ -616,17 +616,23 @@ export default [
       equals: true,
     },
   },
+  // 在页面里记录讲解经过的每一步：慢机器上截图要好几秒，只看某一瞬间会错过很短的步骤
+  {
+    name: 'record breakTen demo steps in the page',
+    action: 'eval',
+    code: `window.__btSteps = []; clearInterval(window.__btHook); window.__btHook = setInterval(() => { const st = scene('ArithScene')?.demoStep; if (st && window.__btSteps[window.__btSteps.length - 1] !== st) window.__btSteps.push(st); if (st === 'done') clearInterval(window.__btHook); }, 30);`,
+  },
   {
     name: 'breakTen: 十三，分成十和三',
     action: 'waitFor',
-    expression: `scene('ArithScene').demoStep === 'split'`,
+    expression: `window.__btSteps.includes('split')`,
     timeout: 6000,
   },
   { name: 'breakten-1-split', action: 'screenshot' },
   {
     name: 'breakTen: take 5 away from the ten',
     action: 'waitFor',
-    expression: `scene('ArithScene').demoStep === 'takeAway'`,
+    expression: `window.__btSteps.includes('takeAway')`,
     timeout: 6000,
   },
   { name: 'wait run-away', action: 'wait', ms: 900 },
@@ -634,7 +640,7 @@ export default [
   {
     name: 'breakTen: put what is left together',
     action: 'waitFor',
-    expression: `scene('ArithScene').demoStep === 'combine'`,
+    expression: `window.__btSteps.includes('combine')`,
     timeout: 8000,
   },
   { name: 'breakten-3-combine', action: 'screenshot' },

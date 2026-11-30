@@ -3,6 +3,7 @@
 # 流程：rsync 同步工作目录 → 远程后台运行（lock 变化时先 npm ci）→ 本地轮询日志 → 拉回 .playtest/
 # 远程任务在服务器后台运行，本地断网或 Ctrl+C 不会中断它；重新执行本脚本会先停掉旧任务。
 # 用法：bash tools/verify-remote.sh [npm 脚本名，默认 verify] [-- 额外参数]
+# 服务器没有 GPU，默认开启慢机器模式 PLAYTEST_SLOW=3（可用环境变量覆盖，设为 1 关闭）。
 # 远程主机取自 ~/.ssh/config 的 Host 别名，可用 VERIFY_REMOTE_HOST / VERIFY_REMOTE_DIR 覆盖。
 set -euo pipefail
 
@@ -26,6 +27,7 @@ ssh "$HOST" "set -e; cd '$DIR'; mkdir -p .remote-run
   rm -rf .playtest .remote-run/exit .remote-run/log
   setsid nohup bash -c '
     export PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
+    export PLAYTEST_SLOW=${PLAYTEST_SLOW:-3}
     sha=\$(sha256sum package-lock.json)
     if [ \"\$(cat node_modules/.lock-sha 2>/dev/null)\" != \"\$sha\" ]; then
       npm ci --no-audit --no-fund && npx playwright install chromium && echo \"\$sha\" > node_modules/.lock-sha || { echo 2 > .remote-run/exit; exit; }
