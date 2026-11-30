@@ -11,7 +11,8 @@
     "test": "vitest run",
     "playtest": "node tools/playtest.mjs --project . --scenario playtest",
     "playtest:build": "node tools/playtest.mjs --project . --mode build --scenario playtest",
-    "verify": "npm run typecheck && npm test && npm run playtest:build"
+    "verify": "npm run typecheck && npm test && npm run playtest:build",
+    "verify:remote": "bash tools/verify-remote.sh"
   },
   "dependencies": {
     "phaser": "^4.2.1"
