@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { FONT_NUMBER, HOVER_SPEAK_DELAY_MS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 
-/** §3.1 关卡点的 5 种状态。 */
-export type LevelNodeState = 'cleared' | 'unlocked' | 'current' | 'locked' | 'soon';
+import type { LevelNodeState } from '../core/DifficultyEngine';
+export type { LevelNodeState };
 
 const RADIUS = 75;
 /** 点击区 160×160（≥ 140，§1.2）。 */

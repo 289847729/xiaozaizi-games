@@ -25,6 +25,7 @@ import {
   computeSubtractionPictureLayout,
 } from '../shared/ItemGroup';
 import { CountingDemo } from '../shared/CountingDemo';
+import { runEquationDemo } from '../shared/EquationDemo';
 import { TenFrame, computeTenFrameLayout } from '../shared/TenFrame';
 import type { ArithQuestion } from '../types';
 import { arithSignature, generateArithRound } from './generator';
@@ -48,7 +49,7 @@ const STAR_STYLE: Record<StarSlotState, { fill: number; stroke: number; strokeWi
   gray: { fill: 0x9ca3af, stroke: 0x6b7280, strokeWidth: 3, scale: 1 },
 };
 
-/** 加减法玩法场景（L1~L4）：防猜题、第 1 次答错就讲解、金灰星、整关过关判定、主题庆祝特效。 */
+/** 加减法玩法场景（L1~L7）：防猜题、第 1 次答错就讲解、金灰星、整关过关判定、主题庆祝特效。 */
 export class ArithScene extends Phaser.Scene {
   public currentQuestion?: ArithQuestion;
   public questionIndex = 0;
@@ -68,6 +69,12 @@ export class ArithScene extends Phaser.Scene {
   public tenFrameBottomGroup?: ItemGroup;
   public homeButton?: BigButton;
   public speakerButton?: BigButton;
+  /** §4.1.2：只有算式（L5~L7）时，喇叭旁边的小灯泡按钮。 */
+  public hintButton?: BigButton;
+  /** 这题主动点过小灯泡（答对也记灰星，§5.2）。 */
+  public hintUsed = false;
+  /** 只有算式的讲解进行到第几步（测试和截图用）。 */
+  public demoStep?: string;
   /** 本关 5 道题（一次生成）。 */
   public roundQuestions: ArithQuestion[] = [];
   /** 每题结果：true = 一次答对（金星），false = 答错过（灰星），null = 还没做。 */
@@ -95,6 +102,7 @@ export class ArithScene extends Phaser.Scene {
   private questionToken = 0;
   private forceQuestion?: ArithQuestion;
   private questionTimers: Phaser.Time.TimerEvent[] = [];
+  private equationDemoLayer?: Phaser.GameObjects.Container;
   private advanceGuardTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
@@ -267,6 +275,63 @@ export class ArithScene extends Phaser.Scene {
     speakerBtn.add(spk);
     speakerBtn.setDepth(30);
     this.speakerButton = speakerBtn;
+
+    // §4.1.2：小灯泡（只在只有算式的题目里显示）
+    const hintBtn = new BigButton(this, {
+      x: width - 300,
+      y: 108,
+      width: 150,
+      height: 150,
+      radius: 40,
+      fillColor: 0xffffff,
+      shadowColor: 0xcbd5e1,
+      borderColor: 0xfacc15,
+      borderWidth: 6,
+      onClick: () => this.handleHint(),
+    });
+    const bulb = this.add.graphics();
+    bulb.fillStyle(0xfacc15, 1);
+    bulb.fillCircle(0, -12, 34);
+    bulb.fillRoundedRect(-18, 12, 36, 18, 6);
+    bulb.fillStyle(0x94a3b8, 1);
+    bulb.fillRoundedRect(-16, 30, 32, 10, 4);
+    bulb.fillRoundedRect(-12, 42, 24, 8, 4);
+    bulb.fillStyle(0xffffff, 0.85);
+    bulb.fillCircle(-12, -24, 8);
+    hintBtn.add(bulb);
+    hintBtn.setDepth(30).setVisible(false);
+    this.hintButton = hintBtn;
+  }
+
+  /** §4.1.4：孩子主动点小灯泡，只播放讲解，不让正确卡发光；这题记灰星。 */
+  private handleHint(): void {
+    const q = this.currentQuestion;
+    if (
+      !q ||
+      q.visual !== 'equationOnly' ||
+      !this.readyForAnswer ||
+      this.answeredCurrent ||
+      this.demoState === 'running' ||
+      this.introState === 'running'
+    ) {
+      return;
+    }
+    const audio = AudioManager.get(this);
+    audio.stopVoice();
+    const prevState = this.demoState;
+    this.hintUsed = true;
+    this.demoState = 'running';
+    const enabledBefore = this.optionCards.map((c) => c.input?.enabled ?? false);
+    this.optionCards.forEach((c) => {
+      if (c.input) c.input.enabled = false;
+    });
+    this.runArithDemo(q, () => {
+      if (!this.scene.isActive() || this.currentQuestion !== q) return;
+      this.optionCards.forEach((c, i) => {
+        if (c.input) c.input.enabled = enabledBefore[i];
+      });
+      this.demoState = prevState;
+    });
   }
 
   private startCurrentQuestion(): void {
@@ -283,6 +348,10 @@ export class ArithScene extends Phaser.Scene {
     this.currentQuestion = question;
     this.wrongCount = 0;
     this.countedCount = 0;
+    this.hintUsed = false;
+    this.demoStep = undefined;
+    this.equationDemoLayer = undefined;
+    this.hintButton?.setVisible(question.visual === 'equationOnly');
     this.demoState = 'idle';
     this.introState = 'idle';
     this.activeIntroSymbol = null;
@@ -345,6 +414,12 @@ export class ArithScene extends Phaser.Scene {
         this.questionTimers.push(timer);
       });
     };
+
+    if (q.visual === 'equationOnly') {
+      // §4.1.3：L5~L7 只有算式，跳过物件和动作语音
+      this.scheduleQuestionTimer(240, afterVisualAction);
+      return;
+    }
 
     if (q.visual === 'tenFrame') {
       const topCount = 10;
@@ -727,7 +802,7 @@ export class ArithScene extends Phaser.Scene {
       if (c !== card && c.input) c.input.enabled = false;
     });
 
-    const firstTry = this.wrongCount === 0;
+    const firstTry = this.wrongCount === 0 && !this.hintUsed;
     this.results[idx] = firstTry;
     if (!this.forceQuestion || q !== this.forceQuestion) {
       this.difficulty.recordAnswer('arith', this.level, firstTry);
@@ -837,6 +912,23 @@ export class ArithScene extends Phaser.Scene {
   private runArithDemo(q: ArithQuestion, done: () => void): void {
     const token = this.questionToken;
     const isCancelled = () => !this.scene.isActive() || token !== this.questionToken;
+
+    if (q.visual === 'equationOnly' && this.questionLayer) {
+      // §4.1.4：只有算式的题临时搭十格框讲解；再讲一次前先清掉上一次的
+      this.equationDemoLayer?.destroy(true);
+      this.equationDemoLayer = runEquationDemo({
+        scene: this,
+        parentLayer: this.questionLayer,
+        textureKey: `${this.theme.id}-item-${q.itemId}`,
+        q,
+        isCancelled,
+        onDone: done,
+        onStep: (step) => {
+          this.demoStep = step;
+        },
+      });
+      return;
+    }
 
     if (q.hint === 'countOn' && this.leftGroup && this.rightGroup && this.questionLayer) {
       CountingDemo.runCountOn({

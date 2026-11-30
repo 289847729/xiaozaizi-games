@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import { FONT_UI, MUSIC_CONFIG, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager, playVoiceWithFallback } from '../core/AudioManager';
-import type { DifficultyEngine } from '../core/DifficultyEngine';
+import { levelNodeState, type DifficultyEngine } from '../core/DifficultyEngine';
 import type { ProgressStore } from '../core/ProgressStore';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import type { GameId } from '../games/types';
 import type { ThemeConfig, ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
-import { LevelNode, type LevelNodeState } from '../ui/LevelNode';
+import { LevelNode } from '../ui/LevelNode';
+import type { LevelNodeState } from '../core/DifficultyEngine';
 
 export interface MapSceneData {
   themeId?: ThemeId;
@@ -35,15 +36,6 @@ const NODE_POSITIONS: ReadonlyArray<{ x: number; y: number }> = [
 /** 主角站在当前关的右下方。 */
 const MASCOT_OFFSET = { x: 108, y: 48 };
 const MASCOT_SIZE = 130;
-
-/** 按 §3.1 计算某一关的状态。 */
-export function levelNodeState(n: number, level: number, cleared: readonly number[], maxLevel: number): LevelNodeState {
-  if (n > maxLevel) return 'soon';
-  if (cleared.includes(n)) return 'cleared';
-  if (n === level) return 'current';
-  if (n < level) return 'unlocked';
-  return 'locked';
-}
 
 /** §3.1 闯关地图：一个主题 × 一个玩法一张地图，关卡按顺序解锁。 */
 export class MapScene extends Phaser.Scene {

@@ -88,6 +88,13 @@ export class PreloadScene extends Phaser.Scene {
     for (let n = 11; n <= 20; n++) {
       this.load.audio(`count.tenframe.${n}`, `audio/common/count.tenframe.${n}.mp3`);
     }
+    // M4：凑十法、破十法讲解
+    for (let n = 1; n <= 9; n++) {
+      this.load.audio(`hint.maketen.${n}`, `audio/common/hint.maketen.${n}.mp3`);
+    }
+    for (let n = 11; n <= 19; n++) {
+      this.load.audio(`hint.split.${n}`, `audio/common/hint.split.${n}.mp3`);
+    }
 
     for (const key of [
       'sym.plus',

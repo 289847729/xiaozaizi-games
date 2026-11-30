@@ -105,10 +105,10 @@ export default [
     timeout: 5000,
   },
   {
-    name: 'first visit: only 第 1 关 is open; 2~4 locked; 5~7 not ready yet; no animation, no automatic voice',
+    name: 'first visit: only 第 1 关 is open, 2~7 locked; no animation, no automatic voice',
     action: 'expect',
     expect: {
-      expression: `(() => { const m = scene('MapScene'); return m.nodeStates.join(',') === 'current,locked,locked,locked,soon,soon,soon' && m.animState === 'idle' && game.registry.get('audioManager').getCurrentVoiceKey() === null; })()`,
+      expression: `(() => { const m = scene('MapScene'); return m.nodeStates.join(',') === 'current,locked,locked,locked,locked,locked,locked' && m.animState === 'idle' && game.registry.get('audioManager').getCurrentVoiceKey() === null; })()`,
       equals: true,
     },
   },
@@ -481,6 +481,237 @@ export default [
   },
   { name: 'l4-tenframe', action: 'screenshot' },
   {
+    name: 'L4 has no lightbulb button (only L5~L7)',
+    action: 'expect',
+    expect: { expression: `scene('ArithScene').hintButton.visible`, equals: false },
+  },
+  // ── M4：L5~L7 只有算式、小灯泡、凑十法、破十法 ─────────────────────────────
+  {
+    name: 'load deterministic L6 makeTen question (8 + 5 = ?, options [12,13,14])',
+    action: 'scene',
+    key: 'ArithScene',
+    data: {
+      themeId: 'animals',
+      level: 6,
+      forceQuestion: {
+        game: 'arith',
+        level: 6,
+        op: 'add',
+        a: 8,
+        b: 5,
+        answer: 13,
+        itemId: 'pig',
+        visual: 'equationOnly',
+        hint: 'makeTen',
+        options: [12, 13, 14],
+      },
+    },
+    settle: 400,
+  },
+  {
+    name: 'wait L6 equation-only question ready',
+    action: 'waitFor',
+    expression: `scene('ArithScene').readyForAnswer === true`,
+    timeout: 8000,
+  },
+  {
+    name: 'L6 equation-only: no pictures or ten-frame, lightbulb shown, nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return !s.leftGroup && !s.singleGroup && !s.tenFrame && s.hintButton.visible === true && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'l6-equation-only', action: 'screenshot' },
+  {
+    name: 'L6 1st wrong answer: tap 12',
+    action: 'eval',
+    code: `const c = scene('ArithScene').optionCards.find((x) => x.value === 12); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  {
+    name: 'makeTen: the 2 items are flying up to fill the ten',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'fill'`,
+    timeout: 6000,
+  },
+  { name: 'wait mid-flight', action: 'wait', ms: 350 },
+  { name: 'maketen-1-fill', action: 'screenshot' },
+  {
+    name: 'makeTen: top row is a full ten',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'ten'`,
+    timeout: 6000,
+  },
+  { name: 'wait tidy', action: 'wait', ms: 600 },
+  { name: 'maketen-2-ten', action: 'screenshot' },
+  {
+    name: 'makeTen explanation finishes',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoState === 'done'`,
+    timeout: 15000,
+  },
+  {
+    name: 'makeTen voices in order: 答错了 → 我们一起来看看 → 八加二，凑成十 → 十加三等于十三 → 八加五等于十三; nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const r = (() => { const h = game.registry.get('audioManager').spokenHistory; let i = -1; for (const k of ['fb.look', 'hint.maketen.8', 'ans.add.10.3', 'ans.add.8.5']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })(); return r === 'in order' && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]' ? 'ok' : r; })()`,
+      equals: 'ok',
+    },
+  },
+  {
+    name: 'after the makeTen explanation: wrong card faded, correct card 13 glows',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const cs = scene('ArithScene').optionCards; const by = (v) => cs.find((c) => c.value === v); return by(12).cardState === 'disabled' && by(13).cardState === 'glow' && by(14).cardState === 'normal'; })()`,
+      equals: true,
+    },
+  },
+  { name: 'maketen-3-result', action: 'screenshot' },
+  {
+    name: 'load deterministic L7 breakTen question (13 − 5 = ?, options [7,8,9])',
+    action: 'scene',
+    key: 'ArithScene',
+    data: {
+      themeId: 'animals',
+      level: 7,
+      forceQuestion: {
+        game: 'arith',
+        level: 7,
+        op: 'sub',
+        a: 13,
+        b: 5,
+        answer: 8,
+        itemId: 'duck',
+        visual: 'equationOnly',
+        hint: 'breakTen',
+        options: [7, 8, 9],
+      },
+    },
+    settle: 400,
+  },
+  {
+    name: 'wait L7 question ready',
+    action: 'waitFor',
+    expression: `scene('ArithScene').readyForAnswer === true`,
+    timeout: 8000,
+  },
+  {
+    name: 'tap the lightbulb',
+    action: 'eval',
+    code: `const b = scene('ArithScene').hintButton; b.emit('pointerdown'); b.emit('pointerup');`,
+  },
+  {
+    name: 'lightbulb: explanation runs, cards locked',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.hintUsed === true && s.demoState === 'running' && s.optionCards.every((c) => !c.input.enabled); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'breakTen: 十三，分成十和三',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'split'`,
+    timeout: 6000,
+  },
+  { name: 'breakten-1-split', action: 'screenshot' },
+  {
+    name: 'breakTen: take 5 away from the ten',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'takeAway'`,
+    timeout: 6000,
+  },
+  { name: 'wait run-away', action: 'wait', ms: 900 },
+  { name: 'breakten-2-takeaway', action: 'screenshot' },
+  {
+    name: 'breakTen: put what is left together',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'combine'`,
+    timeout: 8000,
+  },
+  { name: 'breakten-3-combine', action: 'screenshot' },
+  {
+    name: 'breakTen explanation finishes',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'done' && scene('ArithScene').demoState === 'idle'`,
+    timeout: 15000,
+  },
+  {
+    name: 'breakTen voices in order: 十三，分成十和三 → 十减五等于五 → 五加三等于八 → 十三减五等于八; nothing cut off',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const r = (() => { const h = game.registry.get('audioManager').spokenHistory; let i = -1; for (const k of ['hint.split.13', 'ans.sub.10.5', 'ans.add.5.3', 'ans.sub.13.5']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })(); return r === 'in order' && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]' ? 'ok' : r; })()`,
+      equals: 'ok',
+    },
+  },
+  {
+    name: 'lightbulb does not make the correct card glow; all cards clickable again',
+    action: 'expect',
+    expect: {
+      expression: `scene('ArithScene').optionCards.every((c) => c.cardState === 'normal' && c.input.enabled)`,
+      equals: true,
+    },
+  },
+  {
+    name: 'answer 8 after the lightbulb',
+    action: 'eval',
+    code: `const c = scene('ArithScene').optionCards.find((x) => x.value === 8); c.emit('pointerdown'); c.emit('pointerup');`,
+  },
+  { name: 'wait answer feedback', action: 'wait', ms: 300 },
+  {
+    name: 'correct after the lightbulb counts as a gray star ("对啦！")',
+    action: 'expect',
+    expect: {
+      expression: `(() => { const s = scene('ArithScene'); return s.results[0] === false && s.starStates[0] === 'gray' && game.registry.get('audioManager').spokenHistory.slice(-2).includes('fb.ok'); })()`,
+      equals: true,
+    },
+  },
+  {
+    name: 'load deterministic L5 question (12 + 3 = ?, options [14,15,16])',
+    action: 'scene',
+    key: 'ArithScene',
+    data: {
+      themeId: 'animals',
+      level: 5,
+      forceQuestion: {
+        game: 'arith',
+        level: 5,
+        op: 'add',
+        a: 12,
+        b: 3,
+        answer: 15,
+        itemId: 'rabbit',
+        visual: 'equationOnly',
+        hint: 'tenFrame',
+        options: [14, 15, 16],
+      },
+    },
+    settle: 400,
+  },
+  {
+    name: 'wait L5 question ready',
+    action: 'waitFor',
+    expression: `scene('ArithScene').readyForAnswer === true && scene('ArithScene').hintButton.visible === true`,
+    timeout: 8000,
+  },
+  {
+    name: 'L5 tap the lightbulb',
+    action: 'eval',
+    code: `const b = scene('ArithScene').hintButton; b.emit('pointerdown'); b.emit('pointerup');`,
+  },
+  {
+    name: 'L5 ten-frame explanation finishes',
+    action: 'waitFor',
+    expression: `scene('ArithScene').demoStep === 'done'`,
+    timeout: 12000,
+  },
+  {
+    name: 'L5 voices: 十和五，合起来是十五 → 十二加三等于十五',
+    action: 'expect',
+    expect: { expression: `(() => { const h = game.registry.get('audioManager').spokenHistory; let i = -1; for (const k of ['count.tenframe.15', 'ans.add.12.3']) { const j = h.indexOf(k, i + 1); if (j < 0) return 'missing ' + k + ' in ' + h.join(' '); i = j; } return 'in order'; })()`, equals: 'in order' },
+  },
+  { name: 'l5-tenframe-demo', action: 'screenshot' },
+  {
     name: 'verify v1 count-era progress migration keeps stars and restarts levels (v2.4)',
     action: 'eval',
     code: `localStorage.setItem('number-park:v1', JSON.stringify({ version: 1, stars: 25, lastTheme: 'animals', games: { count: { level: 4, streakRight: 2, streakWrong: 0, totalAnswered: 18, firstTryCorrect: 16 }, compare: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 }, sequence: { level: 1, streakRight: 0, streakWrong: 0, totalAnswered: 0, firstTryCorrect: 0 } }, history: [{ ts: 1, game: 'count', level: 1, firstTry: true }] })); window.__migrated = game.registry.get('progressStore').load();`,
@@ -494,7 +725,7 @@ export default [
     },
   },
   // L1~L4 各完整玩一局（每局 5 题进 RewardScene）
-  ...[1, 2, 3, 4].flatMap((lvl) => [
+  ...[1, 2, 3, 4, 5, 6, 7].flatMap((lvl) => [
     {
       name: `start full L${lvl} round`,
       action: 'eval',
@@ -563,46 +794,30 @@ export default [
     },
   },
   {
-    name: 'v2.4: clearing 第 1~4 关 in order unlocked up to 第 4 关 (the highest implemented) and recorded all four as cleared',
+    name: 'clearing 第 1~7 关 in order unlocked up to 第 7 关 and recorded all seven as cleared',
     action: 'expect',
     expect: {
       expression: `JSON.stringify(game.registry.get('progressStore').getGameProgress('arith'), ['level', 'cleared'])`,
-      equals: '{"level":4,"cleared":[1,2,3,4]}',
+      equals: '{"level":7,"cleared":[1,2,3,4,5,6,7]}',
     },
   },
   {
-    name: 'click 继续 after clearing 第 4 关',
+    name: 'click 继续 after clearing 第 7 关',
     action: 'eval',
     code: `const b = scene('RewardScene').actionButton; b.emit('pointerdown'); b.emit('pointerup');`,
   },
   {
-    name: 'map plays the clear animation; next level is not ready, so "太棒了！后面的关还在准备中哦"',
+    name: 'map plays the clear animation for the last level',
     action: 'waitFor',
     expression: `game.scene.isActive('MapScene') && scene('MapScene').animState === 'done'`,
     timeout: 8000,
   },
   {
-    name: 'map after 第 4 关: 1~4 cleared, 5~7 not ready, voice map.allclear',
+    name: 'map after 第 7 关: all seven cleared',
     action: 'expect',
-    expect: {
-      expression: `(() => { const m = scene('MapScene'); return m.nodeStates.join(',') === 'cleared,cleared,cleared,cleared,soon,soon,soon' && game.registry.get('audioManager').spokenHistory.includes('map.allclear'); })()`,
-      equals: true,
-    },
+    expect: { expression: `scene('MapScene').nodeStates.join(',')`, equals: 'cleared,cleared,cleared,cleared,cleared,cleared,cleared' },
   },
   { name: 'map-all-cleared', action: 'screenshot' },
-  {
-    name: 'tap 第 5 关 (not ready yet)',
-    action: 'eval',
-    code: `const n = scene('MapScene').nodes[4]; n.emit('pointerdown'); n.emit('pointerup');`,
-  },
-  {
-    name: '第 5 关 stays locked and says "这一关还在准备中哦"',
-    action: 'expect',
-    expect: {
-      expression: `(() => { const m = scene('MapScene'); return !game.scene.isActive('ArithScene') && m.lastTap.result === 'soon' && game.registry.get('audioManager').lastSpokenKey === 'map.soon'; })()`,
-      equals: true,
-    },
-  },
 
   // ── M3.3：金灰星、连对特效、整关规则、奖励页按钮 ────────────────────────────
   {
@@ -832,7 +1047,7 @@ export default [
     name: 'after the animation: 第 2 关 cleared, 第 3 关 current, mascot moved next to 第 3 关, "新的一关打开啦！", tap during animation ignored',
     action: 'expect',
     expect: {
-      expression: `(() => { const m = scene('MapScene'); const n3 = m.nodes[2]; return window.__tapDuringAnim === undefined && m.nodeStates.join(',') === 'cleared,cleared,current,locked,soon,soon,soon' && Math.abs(m.mascot.x - (n3.x + 108)) < 2 && Math.abs(m.mascot.y - (n3.y + 48)) < 2 && game.registry.get('audioManager').spokenHistory.includes('map.unlock') && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'; })()`,
+      expression: `(() => { const m = scene('MapScene'); const n3 = m.nodes[2]; return window.__tapDuringAnim === undefined && m.nodeStates.join(',') === 'cleared,cleared,current,locked,locked,locked,locked' && Math.abs(m.mascot.x - (n3.x + 108)) < 2 && Math.abs(m.mascot.y - (n3.y + 48)) < 2 && game.registry.get('audioManager').spokenHistory.includes('map.unlock') && JSON.stringify(game.registry.get('audioManager').interruptedKeys) === '[]'; })()`,
       equals: true,
     },
   },
@@ -992,7 +1207,7 @@ export default [
   {
     name: 'parent-unlocked map: 第 1 关 "unlocked, not cleared" (no check), 第 2 关 current',
     action: 'waitFor',
-    expression: `game.scene.isActive('MapScene') && scene('MapScene').nodeStates.join(',') === 'unlocked,current,locked,locked,soon,soon,soon' && scene('MapScene').animState === 'idle'`,
+    expression: `game.scene.isActive('MapScene') && scene('MapScene').nodeStates.join(',') === 'unlocked,current,locked,locked,locked,locked,locked' && scene('MapScene').animState === 'idle'`,
     timeout: 3000,
   },
   { name: 'map-parent-unlocked', action: 'screenshot' },

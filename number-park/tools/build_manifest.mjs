@@ -98,6 +98,13 @@ function buildManifest() {
   manifest['fb.wrong.1'] = '哎呀，答错啦！';
   manifest['fb.wrong.2'] = '不对哦～';
   manifest['fb.wrong.3'] = '哎呀，不对哦，没关系！';
+  // M4：凑十法、破十法讲解（§4.1.4）
+  for (let n = 1; n <= 9; n++) {
+    manifest[`hint.maketen.${n}`] = `${toZhNumber(n)}加${toZhNumber(10 - n)}，凑成十`;
+  }
+  for (let n = 11; n <= 19; n++) {
+    manifest[`hint.split.${n}`] = `${toZhNumber(n)}，分成十和${toZhNumber(n - 10)}`;
+  }
   // v2.4（M3.5）：闯关地图
   for (let n = 1; n <= 7; n++) {
     manifest[`map.level.${n}`] = `第${toZhNumber(n)}关`;

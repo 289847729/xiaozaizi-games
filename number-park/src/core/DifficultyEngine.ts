@@ -2,6 +2,18 @@ import { DIFFICULTY_CONFIG } from '../config';
 import type { GameId } from '../games/types';
 import type { ProgressStore } from './ProgressStore';
 
+/** §3.1 关卡点的 5 种状态。 */
+export type LevelNodeState = 'cleared' | 'unlocked' | 'current' | 'locked' | 'soon';
+
+/** 按 §3.1 计算地图上第 n 关的状态（level = 已解锁的最高关，maxLevel = 已实现的最高关）。 */
+export function levelNodeState(n: number, level: number, cleared: readonly number[], maxLevel: number): LevelNodeState {
+  if (n > maxLevel) return 'soon';
+  if (cleared.includes(n)) return 'cleared';
+  if (n === level) return 'current';
+  if (n < level) return 'unlocked';
+  return 'locked';
+}
+
 export interface RoundEndResult {
   /** 本关关卡号。 */
   level: number;

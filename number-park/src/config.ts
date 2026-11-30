@@ -46,7 +46,7 @@ export const DIFFICULTY_CONFIG = {
   clearFirstTry: 5,
   /** 已实现的最高关；超过它的关在地图上显示为“还没做好”。 */
   maxLevels: {
-    arith: 4,
+    arith: 7,
     compare: 4,
     sequence: 6,
   },

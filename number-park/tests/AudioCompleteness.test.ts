@@ -42,6 +42,9 @@ describe('AudioCompleteness (M3)', () => {
     for (let n = 1; n <= 7; n++) {
       assertAudioExists(manifest, `map.level.${n}`);
     }
+    // M4：凑十法、破十法
+    for (let n = 1; n <= 9; n++) assertAudioExists(manifest, `hint.maketen.${n}`);
+    for (let n = 11; n <= 19; n++) assertAudioExists(manifest, `hint.split.${n}`);
     for (let n = 1; n <= 7; n++) {
       assertAudioExists(manifest, `level.start.${n}`);
     }
@@ -92,5 +95,28 @@ describe('AudioCompleteness (M3)', () => {
     expect(files.some((f) => f.startsWith('q.count.'))).toBe(false);
     expect(files.some((f) => f.startsWith('total.'))).toBe(false);
     expect(files.some((f) => f.startsWith('count.prompt.'))).toBe(false);
+  });
+
+  it('M4：L5~L7 每道题讲解要用的语音都在清单里且 mp3 存在（与 EquationDemo 的拼接一致）', () => {
+    const manifest = rawManifest as Record<string, string>;
+    let checked = 0;
+    for (const level of [5, 6, 7]) {
+      const { add, sub } = enumerateArithPairs(level);
+      for (const { op, a, b, answer } of [...add, ...sub]) {
+        const keys: string[] = [];
+        if (level === 6) {
+          keys.push(`hint.maketen.${a}`, `ans.add.10.${a + b - 10}`, `ans.add.${a}.${b}`);
+        } else if (level === 7) {
+          keys.push(`hint.split.${a}`, `ans.sub.10.${b}`, `ans.add.${10 - b}.${a - 10}`, `ans.sub.${a}.${b}`);
+        } else {
+          if (answer > 10) keys.push(`count.tenframe.${answer}`);
+          keys.push(`ans.${op}.${a}.${b}`);
+        }
+        keys.push(`eq.${op}.${a}.${b}`);
+        for (const key of keys) assertAudioExists(manifest, key);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(80);
   });
 });

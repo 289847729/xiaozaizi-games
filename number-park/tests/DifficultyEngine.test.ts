@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTY_CONFIG } from '../src/config';
-import { DifficultyEngine } from '../src/core/DifficultyEngine';
+import { DifficultyEngine, levelNodeState } from '../src/core/DifficultyEngine';
 import { ProgressStore, type StorageLike } from '../src/core/ProgressStore';
 
 class MemoryStorage implements StorageLike {
@@ -95,5 +95,15 @@ describe('DifficultyEngine（§5.2 v2.4 过关与解锁）', () => {
     expect(engine.getLevel('arith')).toBe(2);
     expect(engine.getTotalLevels('arith')).toBe(7);
     expect(engine.getTotalLevels('arith')).toBeGreaterThanOrEqual(MAX);
+  });
+
+  it('§3.1 地图关卡状态：已过关 / 已解锁没过关 / 当前关 / 未解锁 / 还没做好', () => {
+    const states = (level: number, cleared: number[], max: number) =>
+      [1, 2, 3, 4, 5, 6, 7].map((n) => levelNodeState(n, level, cleared, max)).join(',');
+    expect(states(1, [], 7)).toBe('current,locked,locked,locked,locked,locked,locked');
+    expect(states(3, [1, 2], 7)).toBe('cleared,cleared,current,locked,locked,locked,locked');
+    expect(states(3, [1], 7)).toBe('cleared,unlocked,current,locked,locked,locked,locked');
+    expect(states(4, [1, 2, 3, 4], 4)).toBe('cleared,cleared,cleared,cleared,soon,soon,soon');
+    expect(states(7, [1, 2, 3, 4, 5, 6, 7], 7)).toBe('cleared,cleared,cleared,cleared,cleared,cleared,cleared');
   });
 });
