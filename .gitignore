@@ -2,4 +2,8 @@ node_modules/
 dist/
 .DS_Store
 **/.chrome-profile/
-**/public/assets/private/
+**/public/assets/private/*
+!**/public/assets/private/ultraman/
+**/public/assets/private/ultraman/*
+!**/public/assets/private/ultraman/README.md
+**/public/audio/private/

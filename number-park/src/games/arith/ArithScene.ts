@@ -28,6 +28,7 @@ import { CountingDemo } from '../shared/CountingDemo';
 import { runEquationDemo } from '../shared/EquationDemo';
 import { TenFrame, computeTenFrameLayout } from '../shared/TenFrame';
 import type { ArithQuestion } from '../types';
+import { startMascotIdle } from '../../core/MascotMotion';
 import { arithSignature, generateArithRound } from './generator';
 
 export interface ArithSceneData {
@@ -166,6 +167,7 @@ export class ArithScene extends Phaser.Scene {
       .image(165, 880, `${this.theme.id}-mascot-idle`)
       .setDisplaySize(210, 210)
       .setDepth(20);
+    startMascotIdle(this, this.theme, this.mascot);
 
     this.effects = createThemeEffects({
       theme: this.theme,

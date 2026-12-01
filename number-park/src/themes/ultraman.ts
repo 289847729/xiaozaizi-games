@@ -28,4 +28,5 @@ export const ultramanTheme: ThemeConfig = {
     praise: ['praise.ultraman.1', 'praise.ultraman.2', 'praise.ultraman.3'],
   },
   effects: 'ultraman',
+  map: { title: '光之国' },
 };

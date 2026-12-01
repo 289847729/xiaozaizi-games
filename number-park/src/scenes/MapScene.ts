@@ -9,6 +9,7 @@ import type { ThemeConfig, ThemeId } from '../themes/types';
 import { BigButton } from '../ui/BigButton';
 import { LevelNode } from '../ui/LevelNode';
 import { ParentGear } from '../ui/ParentGear';
+import { startMascotIdle } from '../core/MascotMotion';
 import type { LevelNodeState } from '../core/DifficultyEngine';
 
 export interface MapSceneData {
@@ -145,6 +146,7 @@ export class MapScene extends Phaser.Scene {
       .image(mascotAt.x + MASCOT_OFFSET.x, mascotAt.y + MASCOT_OFFSET.y, `${this.theme.id}-mascot-idle`)
       .setDisplaySize(MASCOT_SIZE, MASCOT_SIZE)
       .setDepth(5);
+    startMascotIdle(this, this.theme, this.mascot);
     this.refreshPulse();
 
     if (clearedLevel) {

@@ -55,9 +55,11 @@ export class ThemeSelectScene extends Phaser.Scene {
 
     // 主题卡横向排成一行
     const count = available.length;
-    const cardW = 360;
-    const cardH = 440;
-    const gap = 64;
+    // M6：5 个主题时整体按比例缩小，保证一行放得下
+    const fit = Math.min(1, (width - 80) / (count * 360 + Math.max(0, count - 1) * 64));
+    const cardW = Math.round(360 * fit);
+    const cardH = Math.round(440 * fit);
+    const gap = Math.round(64 * fit);
     const totalW = count * cardW + Math.max(0, count - 1) * gap;
     const startX = (width - totalW) / 2 + cardW / 2;
     const cardY = height * 0.55;
@@ -95,17 +97,18 @@ export class ThemeSelectScene extends Phaser.Scene {
       },
     });
 
-    const cover = this.add.image(0, -34, `${theme.id}-cover`).setDisplaySize(296, 296);
+    const k = cardW / 360;
+    const cover = this.add.image(0, -34 * k, `${theme.id}-cover`).setDisplaySize(296 * k, 296 * k);
 
     // 圆角遮罩让封面更柔润
     const pill = this.add.graphics();
     pill.fillStyle(primary, 1);
-    pill.fillRoundedRect(-125, 134, 250, 62, 31);
+    pill.fillRoundedRect(-125 * k, 134 * k, 250 * k, 62 * k, 31 * k);
 
     const nameText = this.add
-      .text(0, 165, theme.name, {
+      .text(0, 165 * k, theme.name, {
         fontFamily: FONT_UI,
-        fontSize: '36px',
+        fontSize: `${Math.round(36 * k)}px`,
         fontStyle: 'bold',
         color: '#ffffff',
       })

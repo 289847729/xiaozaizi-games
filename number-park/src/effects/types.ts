@@ -39,6 +39,8 @@ export interface EffectLogEntry {
   gameMs: number;
   /** 真实时间下的耗时。 */
   realMs: number;
+  /** 特效代码抛了异常。 */
+  failed?: boolean;
 }
 
 export const EFFECT_LOG_REGISTRY_KEY = 'effectLog';

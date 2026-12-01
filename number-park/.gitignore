@@ -7,4 +7,9 @@ dist/
 .env.*
 !.env.example
 .chrome-profile/
-public/assets/private/
+# 奥特曼图片是用户自备的，不进 git；只有说明文件 README.md 进 git（§8.4）
+public/assets/private/*
+!public/assets/private/ultraman/
+public/assets/private/ultraman/*
+!public/assets/private/ultraman/README.md
+public/audio/private/

@@ -63,19 +63,29 @@ export class SequenceScene extends RoundScene<SequenceQuestion> {
     this.stones = [];
     this.mascot.setPosition(MASCOT_START.x, MASCOT_START.y);
 
-    // 河
-    const river = this.add.graphics();
-    river.fillStyle(0x7dd3fc, 0.95);
-    river.fillRoundedRect(330, STONE_Y - 150, 1560, 300, 60);
-    river.lineStyle(6, 0x38bdf8, 0.9);
-    river.strokeRoundedRect(330, STONE_Y - 150, 1560, 300, 60);
-    river.lineStyle(5, 0xe0f2fe, 0.9);
-    for (let x = 400; x < 1840; x += 120) {
-      river.beginPath();
-      river.arc(x, STONE_Y + 118, 22, Math.PI * 1.1, Math.PI * 1.9, false);
-      river.strokePath();
+    // 路面：河（默认）、马路（汽车）、星河（太空）
+    const lane = this.add.graphics();
+    const kind = this.theme.sequenceLane ?? 'river';
+    const [fill, border] = kind === 'road' ? [0x4b5563, 0x374151] : kind === 'sky' ? [0x1e1b4b, 0xa78bfa] : [0x7dd3fc, 0x38bdf8];
+    lane.fillStyle(fill, 0.95);
+    lane.fillRoundedRect(330, STONE_Y - 150, 1560, 300, 60);
+    lane.lineStyle(6, border, 0.9);
+    lane.strokeRoundedRect(330, STONE_Y - 150, 1560, 300, 60);
+    if (kind === 'road') {
+      lane.fillStyle(0xfacc15, 1); // 中间的黄色虚线
+      for (let x = 380; x < 1840; x += 110) lane.fillRect(x, STONE_Y + 124, 60, 10);
+    } else if (kind === 'sky') {
+      lane.fillStyle(0xfde68a, 0.9); // 星河里的小星点
+      for (let x = 380; x < 1840; x += 70) lane.fillCircle(x, STONE_Y + ((x * 37) % 250) - 125, 3 + ((x / 70) % 3));
+    } else {
+      lane.lineStyle(5, 0xe0f2fe, 0.9);
+      for (let x = 400; x < 1840; x += 120) {
+        lane.beginPath();
+        lane.arc(x, STONE_Y + 118, 22, Math.PI * 1.1, Math.PI * 1.9, false);
+        lane.strokePath();
+      }
     }
-    this.questionLayer.add(river);
+    this.questionLayer.add(lane);
 
     q.stones.forEach((value, i) => {
       const pad = this.add.image(STONE_XS[i], STONE_Y, `${this.theme.id}-path`).setDisplaySize(STONE_SIZE, STONE_SIZE);

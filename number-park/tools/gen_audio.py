@@ -1,3 +1,4 @@
+import re
 import asyncio
 import argparse
 import hashlib
@@ -30,7 +31,13 @@ def compute_hash(text: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
+PRIVATE_KEY = re.compile(r"^theme\.ultraman\.item\.|^act\.(add|sub)\.item-\d+$")
+
+
 def resolve_output_path(audio_root: Path, key: str) -> Path:
+    # 与 src/core/audioPath.ts 一致：奥特曼物件名来自用户自备的 items.json，写到不进 git 的 private 目录
+    if PRIVATE_KEY.search(key):
+        return audio_root / "private" / "ultraman" / f"{key}.mp3"
     if key.startswith("theme."):
         parts = key.split(".", 2)
         if len(parts) >= 3:

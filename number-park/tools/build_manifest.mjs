@@ -25,14 +25,64 @@ export function toZhNumber(n) {
   return ones === 0 ? `${DIGITS[tens]}十` : `${DIGITS[tens]}十${DIGITS[ones]}`;
 }
 
-const ANIMAL_ITEMS = [
-  { id: 'rabbit', label: '小兔' },
-  { id: 'dog', label: '小狗' },
-  { id: 'chick', label: '小鸡' },
-  { id: 'frog', label: '青蛙' },
-  { id: 'pig', label: '小猪' },
-  { id: 'duck', label: '小鸭' },
-];
+/**
+ * 每个主题的物件与主题语音（M6）。物件 id、名字必须与 src/themes/*.ts 一致，由 AudioCompleteness 测试核对。
+ * add / sub 是加减法里物件“来了 / 走了”的说法；sequence 是数字接龙的题目，tens 是整十数那一关。
+ */
+const THEME_VOICES = {
+  animals: {
+    items: [['rabbit', '小兔'], ['dog', '小狗'], ['chick', '小鸡'], ['frog', '青蛙'], ['pig', '小猪'], ['duck', '小鸭']],
+    add: (x) => `${x}又跑来啦！`,
+    sub: (x) => `有的${x}跑走啦！`,
+    sequence: '小熊猫要过河，空的荷叶是几？',
+    tens: '十个十个地数，空的荷叶是几？',
+    praise: ['小动物们为你鼓掌！', '太棒了，小动物好开心！', '哇，小动物夸你真聪明！'],
+  },
+  dinosaurs: {
+    items: [['triceratops', '三角龙'], ['stegosaurus', '剑龙'], ['brontosaurus', '雷龙'], ['ankylosaurus', '甲龙']],
+    add: (x) => `${x}又跑来啦！`,
+    sub: (x) => `有的${x}跑走啦！`,
+    sequence: '小恐龙要过河，空的石头是几？',
+    tens: '十个十个地数，空的石头是几？',
+    praise: ['小恐龙为你欢呼！', '吼吼，太棒啦！', '恐龙们都说你真聪明！'],
+  },
+  vehicles: {
+    items: [['taxi', '出租车'], ['police', '警车'], ['ambulance', '救护车'], ['firetruck', '消防车']],
+    add: (x) => `${x}又开来啦！`,
+    sub: (x) => `有的${x}开走啦！`,
+    sequence: '小汽车要开过去，空的路牌是几？',
+    tens: '十个十个地数，空的路牌是几？',
+    praise: ['嘀嘀，你真棒！', '小汽车为你按喇叭！', '太棒了，全速前进！'],
+  },
+  space: {
+    items: [['rocket', '火箭'], ['ufo', '飞碟'], ['star', '星星'], ['saturn', '土星']],
+    add: (x) => `${x}又飞来啦！`,
+    sub: (x) => `有的${x}飞走啦！`,
+    sequence: '小火箭要飞过去，空的陨石是几？',
+    tens: '十个十个地数，空的陨石是几？',
+    praise: ['太空小伙伴为你鼓掌！', '哇，你是太空小英雄！', '棒极了，飞向星星！'],
+  },
+  ultraman: {
+    // 物件名来自用户自备的 public/assets/private/ultraman/items.json（§8.4），没有这个文件就不生成物件语音
+    items: readUltramanItems(),
+    add: (x) => `${x}又来啦！`,
+    sub: (x) => `有的${x}走啦！`,
+    sequence: '奥特曼要过河，空的石头是几？',
+    tens: '十个十个地数，空的石头是几？',
+    praise: ['奥特曼为你点赞！', '太厉害了，光之战士！', '你和奥特曼一样棒！'],
+  },
+};
+
+function readUltramanItems() {
+  const file = path.join(projectDir, 'public', 'assets', 'private', 'ultraman', 'items.json');
+  if (!fs.existsSync(file)) return [];
+  try {
+    const map = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    return ['item-1', 'item-2', 'item-3', 'item-4'].filter((id) => typeof map[id] === 'string' && map[id].trim()).map((id) => [id, map[id].trim()]);
+  } catch {
+    return [];
+  }
+}
 
 function buildManifest() {
   const manifest = {};
@@ -52,11 +102,14 @@ function buildManifest() {
   manifest['nav.game.compare'] = '比一比';
   manifest['nav.game.sequence'] = '数字接龙';
 
-  // 3. 小动物物件名称与动作语音（不含数字）
-  for (const item of ANIMAL_ITEMS) {
-    manifest[`theme.animals.item.${item.id}`] = item.label;
-    manifest[`act.add.${item.id}`] = `${item.label}又跑来啦！`;
-    manifest[`act.sub.${item.id}`] = `有的${item.label}跑走啦！`;
+  // 3. 各主题物件名称与动作语音（不含数字）。奥特曼物件名的键是 theme.ultraman.item.1~4（与主题配置一致）
+  for (const [themeId, t] of Object.entries(THEME_VOICES)) {
+    for (const [id, label] of t.items) {
+      const nameKey = themeId === 'ultraman' ? `theme.ultraman.item.${id.slice(5)}` : `theme.${themeId}.item.${id}`;
+      manifest[nameKey] = label;
+      manifest[`act.add.${id}`] = t.add(label);
+      manifest[`act.sub.${id}`] = t.sub(label);
+    }
   }
 
   // 4. 20 以内全部加法算式与答案（a, b >= 1, a + b <= 20，共 190 组）
@@ -129,9 +182,11 @@ function buildManifest() {
     manifest[`cmp.${big}.${small}`] = `${toZhNumber(big)}比${toZhNumber(small)}大！`;
     manifest[`cmp.${small}.${big}`] = `${toZhNumber(small)}比${toZhNumber(big)}小！`;
   }
-  // M5：数字接龙（§4.3 v2.5）。其他主题在 M6 加入
-  manifest['q.sequence.animals'] = '小熊猫要过河，空的荷叶是几？';
-  manifest['q.sequence.tens.animals'] = '十个十个地数，空的荷叶是几？';
+  // M5：数字接龙（§4.3 v2.5）；M6 加入其余主题
+  for (const [themeId, t] of Object.entries(THEME_VOICES)) {
+    manifest[`q.sequence.${themeId}`] = t.sequence;
+    manifest[`q.sequence.tens.${themeId}`] = t.tens;
+  }
   // v2.4（M3.5）：闯关地图
   for (let n = 1; n <= 7; n++) {
     manifest[`map.level.${n}`] = `第${toZhNumber(n)}关`;
@@ -154,9 +209,11 @@ function buildManifest() {
   manifest['praise.common.5'] = '做得太好啦！';
   manifest['praise.common.6'] = '好棒呀！';
 
-  manifest['praise.animals.1'] = '小动物们为你鼓掌！';
-  manifest['praise.animals.2'] = '太棒了，小动物好开心！';
-  manifest['praise.animals.3'] = '哇，小动物夸你真聪明！';
+  for (const [themeId, t] of Object.entries(THEME_VOICES)) {
+    t.praise.forEach((text, i) => {
+      manifest[`praise.${themeId}.${i + 1}`] = text;
+    });
+  }
 
   return manifest;
 }

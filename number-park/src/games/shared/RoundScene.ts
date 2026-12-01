@@ -18,6 +18,7 @@ import type { RewardSceneData } from '../../scenes/RewardScene';
 import type { ThemeConfig, ThemeId } from '../../themes/types';
 import { BigButton } from '../../ui/BigButton';
 import type { NumberCard } from '../../ui/NumberCard';
+import { startMascotIdle } from '../../core/MascotMotion';
 import type { GameId } from '../types';
 
 export interface RoundSceneData<Q> {
@@ -136,6 +137,7 @@ export abstract class RoundScene<Q> extends Phaser.Scene {
     this.createTopBar(width);
     const mp = this.mascotPosition();
     this.mascot = this.add.image(mp.x, mp.y, `${this.theme.id}-mascot-idle`).setDisplaySize(210, 210).setDepth(20);
+    startMascotIdle(this, this.theme, this.mascot);
     this.effects = createThemeEffects({
       theme: this.theme,
       mascot: this.mascot,

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { ThemeConfig } from '../themes/types';
+import { playMascotThink } from './MascotMotion';
 import { AudioManager, playSequenceWithFallback } from './AudioManager';
 
 /** §5.3（v2.3）：第 1 次答错先说的“答错了”语音，三句随机循环。 */
@@ -55,6 +56,7 @@ export class Feedback {
     const { scene, theme, card, mascot, onVoiceDone } = opts;
     card?.shake?.();
     mascot?.setTexture(`${theme.id}-mascot-think`);
+    if (mascot) playMascotThink(scene, theme, mascot);
     const keys = [nextWrongFirstKey(), 'fb.look'];
     return playSequenceWithFallback(scene, AudioManager.get(scene), keys, onVoiceDone);
   }

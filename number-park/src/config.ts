@@ -25,7 +25,7 @@ export const MAX_HISTORY = 500;
 export const ENABLED_GAMES: readonly GameId[] = ['arith', 'compare', 'sequence'];
 
 /** §6.4 / M3.2：素材已完成的主题才在选主题页显示（M6 之前只有小动物与奥特曼）。 */
-export const ENABLED_THEMES: readonly ThemeId[] = ['animals', 'ultraman'];
+export const ENABLED_THEMES: readonly ThemeId[] = ['animals', 'dinosaurs', 'vehicles', 'space', 'ultraman'];
 
 /** §7：家长页入口长按时长（毫秒）。 */
 export const PARENT_GEAR_HOLD_MS = 3000;

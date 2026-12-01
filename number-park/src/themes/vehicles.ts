@@ -1,5 +1,6 @@
 import type { ThemeConfig } from './types';
 
+/** M6：素材来源见 public/assets/CREDITS.md；语音见 tools/build_manifest.mjs 的 THEME_VOICES。 */
 export const vehiclesTheme: ThemeConfig = {
   id: 'vehicles',
   name: '汽车',
@@ -11,20 +12,24 @@ export const vehiclesTheme: ThemeConfig = {
     think: 'assets/themes/vehicles/mascot-think.png',
   },
   items: [
-    { id: 'item-1', image: 'assets/themes/vehicles/item-1.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.1' },
-    { id: 'item-2', image: 'assets/themes/vehicles/item-2.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.2' },
-    { id: 'item-3', image: 'assets/themes/vehicles/item-3.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.3' },
-    { id: 'item-4', image: 'assets/themes/vehicles/item-4.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.4' },
+    { id: 'taxi', image: 'assets/themes/vehicles/taxi.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.taxi', label: '出租车' },
+    { id: 'police', image: 'assets/themes/vehicles/police.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.police', label: '警车' },
+    { id: 'ambulance', image: 'assets/themes/vehicles/ambulance.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.ambulance', label: '救护车' },
+    { id: 'firetruck', image: 'assets/themes/vehicles/firetruck.png', measureWord: '辆', nameAudio: 'theme.vehicles.item.firetruck', label: '消防车' },
   ],
   pathTile: 'assets/themes/vehicles/path.png',
   palette: {
-    primary: '#F77F00',
-    accent: '#3A86FF',
-    bg: '#FFF4E5',
+    primary: '#EF4444',
+    accent: '#3B82F6',
+    bg: '#FEF2F2',
   },
   voice: {
     intro: 'nav.theme.vehicles',
     praise: ['praise.vehicles.1', 'praise.vehicles.2', 'praise.vehicles.3'],
   },
   effects: 'vehicles',
+  map: { title: '赛车场' },
+  // 主角是一辆小汽车，三种状态同一张图，用动画区分（v2.7，用户确认）
+  mascotMotion: true,
+  sequenceLane: 'road',
 };

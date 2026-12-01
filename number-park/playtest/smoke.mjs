@@ -35,18 +35,19 @@ export default [
     timeout: 3000,
   },
   {
-    name: 'ThemeSelectScene shows only animals (unfinished themes hidden, ultraman assets absent)',
+    name: 'M6: ThemeSelectScene shows the 4 open-source themes (ultraman hidden while its images are absent)',
     action: 'expect',
     expect: {
-      expression: `(() => { const cs = scene('ThemeSelectScene').themeCards; return cs.length === 1 && cs[0].themeId === 'animals'; })()`,
-      equals: true,
+      expression: `scene('ThemeSelectScene').themeCards.map((c) => c.themeId).join(',')`,
+      equals: 'animals,dinosaurs,vehicles,space',
     },
   },
-  { name: 'theme-select-animals-only', action: 'screenshot' },
+  { name: 'theme-select', action: 'screenshot' },
   {
-    name: 'click animals theme card (single card centered at x=640)',
+    // 4 张卡：宽 360、间距 64，第一张中心 x = (1920 − 1632) / 2 + 180 = 324 → 屏幕 216；y = 1080 × 0.55 → 396
+    name: 'click animals theme card (first of 4, centered at x=216)',
     action: 'click',
-    x: 640,
+    x: 216,
     y: 396,
   },
   {

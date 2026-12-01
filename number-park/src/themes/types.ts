@@ -7,8 +7,8 @@ export type ThemeEffectsId = 'animals' | 'dinosaurs' | 'vehicles' | 'space' | 'u
 export interface ThemeMapConfig {
   /** 地图标题，如“动物园”。 */
   title: string;
-  /** 装饰：zoo = 入口拱门、栅栏、树（全部代码绘制）。 */
-  decor: 'zoo';
+  /** 装饰：zoo = 入口拱门、栅栏、树（全部代码绘制）。不填就只用主题背景。 */
+  decor?: 'zoo';
 }
 
 export interface ThemeItem {
@@ -43,4 +43,11 @@ export interface ThemeConfig {
   };
   effects: ThemeEffectsId;
   map?: ThemeMapConfig;
+  /**
+   * v2.7（M6）：主角三种状态是同一张图时（汽车、奥特曼图片不够时），用动画区分：
+   * 待机轻轻摇晃，思考左右歪头；开心本来就会跳一下。
+   */
+  mascotMotion?: boolean;
+  /** v2.7（M6）：数字接龙踏脚石下面的路面：river 河（默认）、road 马路、sky 星河。 */
+  sequenceLane?: 'river' | 'road' | 'sky';
 }

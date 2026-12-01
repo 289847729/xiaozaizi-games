@@ -1,5 +1,6 @@
 import type { ThemeConfig } from './types';
 
+/** M6：素材来源见 public/assets/CREDITS.md；语音见 tools/build_manifest.mjs 的 THEME_VOICES。 */
 export const spaceTheme: ThemeConfig = {
   id: 'space',
   name: '太空',
@@ -11,20 +12,22 @@ export const spaceTheme: ThemeConfig = {
     think: 'assets/themes/space/mascot-think.png',
   },
   items: [
-    { id: 'item-1', image: 'assets/themes/space/item-1.png', measureWord: '颗', nameAudio: 'theme.space.item.1' },
-    { id: 'item-2', image: 'assets/themes/space/item-2.png', measureWord: '颗', nameAudio: 'theme.space.item.2' },
-    { id: 'item-3', image: 'assets/themes/space/item-3.png', measureWord: '颗', nameAudio: 'theme.space.item.3' },
-    { id: 'item-4', image: 'assets/themes/space/item-4.png', measureWord: '颗', nameAudio: 'theme.space.item.4' },
+    { id: 'rocket', image: 'assets/themes/space/rocket.png', measureWord: '艘', nameAudio: 'theme.space.item.rocket', label: '火箭' },
+    { id: 'ufo', image: 'assets/themes/space/ufo.png', measureWord: '个', nameAudio: 'theme.space.item.ufo', label: '飞碟' },
+    { id: 'star', image: 'assets/themes/space/star.png', measureWord: '颗', nameAudio: 'theme.space.item.star', label: '星星' },
+    { id: 'saturn', image: 'assets/themes/space/saturn.png', measureWord: '颗', nameAudio: 'theme.space.item.saturn', label: '土星' },
   ],
   pathTile: 'assets/themes/space/path.png',
   palette: {
-    primary: '#5C6BC0',
-    accent: '#FFD54F',
-    bg: '#E8EDFF',
+    primary: '#7C3AED',
+    accent: '#FACC15',
+    bg: '#EDE9FE',
   },
   voice: {
     intro: 'nav.theme.space',
     praise: ['praise.space.1', 'praise.space.2', 'praise.space.3'],
   },
   effects: 'space',
+  map: { title: '太空站' },
+  sequenceLane: 'sky',
 };

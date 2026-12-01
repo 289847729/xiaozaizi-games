@@ -3,6 +3,7 @@ import { FONT_UI, MUSIC_CONFIG, REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { AudioManager } from '../core/AudioManager';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import { compareVoiceKeys } from '../games/compare/generator';
+import { audioPath } from '../core/audioPath';
 
 const COMPARE_VOICE_KEYS = compareVoiceKeys();
 
@@ -70,17 +71,13 @@ export class PreloadScene extends Phaser.Scene {
       for (const item of theme.items) {
         this.load.image(`${theme.id}-item-${item.id}`, item.image);
       }
-      this.load.audio(`nav.theme.${theme.id}`, `audio/common/nav.theme.${theme.id}.mp3`);
-
-      if (theme.id === 'animals') {
-        for (const item of theme.items) {
-          this.load.audio(item.nameAudio, `audio/themes/${theme.id}/${item.nameAudio}.mp3`);
-          this.load.audio(`act.add.${item.id}`, `audio/common/act.add.${item.id}.mp3`);
-          this.load.audio(`act.sub.${item.id}`, `audio/common/act.sub.${item.id}.mp3`);
-        }
-        for (const praiseKey of theme.voice.praise) {
-          this.load.audio(praiseKey, `audio/common/${praiseKey}.mp3`);
-        }
+      this.load.audio(`nav.theme.${theme.id}`, audioPath(`nav.theme.${theme.id}`));
+      // M6：每个主题的物件名、加减法动作语音、主题表扬、数字接龙题目（tools/build_manifest.mjs 生成）
+      for (const item of theme.items) {
+        for (const key of [item.nameAudio, `act.add.${item.id}`, `act.sub.${item.id}`]) this.load.audio(key, audioPath(key));
+      }
+      for (const key of [...theme.voice.praise, `q.sequence.${theme.id}`, `q.sequence.tens.${theme.id}`]) {
+        this.load.audio(key, audioPath(key));
       }
     }
 
@@ -120,8 +117,6 @@ export class PreloadScene extends Phaser.Scene {
       'q.compare.smaller',
       'q.compare.tens',
       'q.compare.ones',
-      'q.sequence.animals',
-      'q.sequence.tens.animals',
       'map.locked',
       'map.soon',
       'map.unlock',
@@ -175,6 +170,8 @@ export class PreloadScene extends Phaser.Scene {
     this.load.audio('sfx.click', 'audio/common/sfx.click.mp3');
     this.load.audio('sfx.correct', 'audio/common/sfx.correct.mp3');
     this.load.audio('sfx.star', 'audio/common/sfx.star.mp3');
+    // M6：主题特效音效（来源见 CREDITS.md）
+    for (const key of ['sfx.horn', 'sfx.roar', 'sfx.stomp', 'sfx.rocket', 'sfx.beam', 'sfx.ring']) this.load.audio(key, audioPath(key));
 
     // §6.4：背景音乐（菜单循环）与庆祝小曲（奖励页一次性）
     this.load.audio(MUSIC_CONFIG.menuBgmKey, MUSIC_CONFIG.menuBgmFile);

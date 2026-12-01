@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { enumerateArithPairs } from '../src/games/arith/generator';
 import { compareVoiceKeys } from '../src/games/compare/generator';
 import { animalsTheme } from '../src/themes/animals';
+import { ALL_THEMES } from '../src/themes';
+import { audioPath } from '../src/core/audioPath';
 import rawManifest from '../tools/audio-manifest.json';
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -139,5 +141,39 @@ describe('AudioCompleteness (M3)', () => {
       }
     }
     expect(checked).toBeGreaterThan(80);
+  });
+  it('M6：每个开源主题的物件名、加减法动作、主题表扬、数字接龙题目和特效音效都在清单里且 mp3 存在（与主题配置一致）', () => {
+    const manifest = rawManifest as Record<string, string>;
+    const publicDir = join(PROJECT_ROOT, 'public');
+    const exists = (key: string) => {
+      const file = join(publicDir, audioPath(key));
+      expect(existsSync(file), `mp3 missing: ${file}`).toBe(true);
+      expect(statSync(file).size).toBeGreaterThan(200);
+    };
+    for (const theme of ALL_THEMES.filter((t) => !t.private)) {
+      for (const item of theme.items) {
+        expect(manifest[item.nameAudio], `${theme.id} ${item.id} name`).toBe(item.label);
+        exists(item.nameAudio);
+        for (const key of [`act.add.${item.id}`, `act.sub.${item.id}`]) {
+          expect(manifest[key], key).toContain(item.label as string);
+          // 句子里除了物件名（如“三角龙”）不能有数字
+          expect(manifest[key].replace(item.label as string, '')).not.toMatch(/[0-9一二三四五六七八九十两]/);
+          exists(key);
+        }
+      }
+      for (const key of [...theme.voice.praise, theme.voice.intro, `q.sequence.${theme.id}`, `q.sequence.tens.${theme.id}`]) {
+        expect(manifest[key], key).toBeTruthy();
+        exists(key);
+      }
+    }
+    // 奥特曼的题目和表扬不依赖用户图片，必须一直在
+    for (const key of ['q.sequence.ultraman', 'q.sequence.tens.ultraman', 'praise.ultraman.1', 'praise.ultraman.2', 'praise.ultraman.3']) {
+      expect(manifest[key], key).toBeTruthy();
+      exists(key);
+    }
+    for (const key of ['sfx.horn', 'sfx.roar', 'sfx.stomp', 'sfx.rocket', 'sfx.beam', 'sfx.ring']) exists(key);
+    // 物件 id 在所有主题里唯一（act.add.<id> 是全局键）
+    const ids = ALL_THEMES.flatMap((t) => t.items.map((it) => it.id));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

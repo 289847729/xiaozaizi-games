@@ -25,8 +25,39 @@ export function waitMs(scene: Phaser.Scene, ms: number): Promise<void> {
   });
 }
 
-function rand(min: number, max: number): number {
+export function rand(min: number, max: number): number {
   return min + Math.random() * (max - min);
+}
+
+/** 画一颗五角星（M6 各主题特效共用）。 */
+export function makeStar(scene: Phaser.Scene, x: number, y: number, r: number, color: number, depth = EFFECT_DEPTH): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics({ x, y }).setDepth(depth);
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (Math.PI * i) / 5;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    pts.push(new Phaser.Math.Vector2(Math.cos(a) * rr, Math.sin(a) * rr));
+  }
+  g.fillStyle(color, 1);
+  g.fillPoints(pts, true);
+  g.lineStyle(Math.max(2, r * 0.1), 0xffffff, 0.9);
+  g.strokePoints(pts, true);
+  return g;
+}
+
+/** 物件 / 主角弹出后淡出销毁：scale 0 → 1，停留 hold 毫秒后淡出。 */
+export function popAndFade(scene: Phaser.Scene, obj: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.GameObject, delay: number, hold: number): void {
+  const base = (obj as unknown as { scaleX: number }).scaleX || 1;
+  obj.setScale(0);
+  scene.tweens.add({ targets: obj, scale: base, duration: 240, delay, ease: 'Back.easeOut' });
+  scene.tweens.add({ targets: obj, alpha: 0, duration: 300, delay: delay + 240 + hold, onComplete: () => obj.destroy() });
+}
+
+/** 主题物件的贴图 key 列表（本关用到的优先）。 */
+export function itemTextures(ctx: EffectContext): string[] {
+  const ids = ctx.getRoundItemIds?.() ?? [];
+  const list = ids.length > 0 ? ids : ctx.theme.items.map((it) => it.id);
+  return list.map((id) => `${ctx.theme.id}-item-${id}`);
 }
 
 /** 一片彩纸：从 (x, y) 出发，按给定位移和时长飘落、旋转、淡出。 */

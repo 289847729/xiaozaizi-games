@@ -2,6 +2,10 @@ import type Phaser from 'phaser';
 import type { ThemeEffectsId } from '../themes/types';
 import { createAnimalsEffects } from './animals';
 import { createCommonEffects } from './common';
+import { createDinosaursEffects } from './dinosaurs';
+import { createSpaceEffects } from './space';
+import { createUltramanEffects } from './ultraman';
+import { createVehiclesEffects } from './vehicles';
 import {
   EFFECT_LOG_REGISTRY_KEY,
   type EffectContext,
@@ -10,9 +14,13 @@ import {
   type ThemeEffects,
 } from './types';
 
-/** M3.3 只实现了小动物；其他主题回退到 common（§8.5.3）。 */
+/** §8.5.3：M3.3 实现小动物，M6 实现其余 4 个主题；未实现的主题回退到 common。 */
 const IMPLEMENTED: Partial<Record<ThemeEffectsId, (ctx: EffectContext) => ThemeEffects>> = {
   animals: createAnimalsEffects,
+  dinosaurs: createDinosaursEffects,
+  vehicles: createVehiclesEffects,
+  space: createSpaceEffects,
+  ultraman: createUltramanEffects,
 };
 
 function now(): number {
@@ -37,12 +45,18 @@ export function createThemeEffects(ctx: EffectContext): ThemeEffects {
       // 用全局游戏循环时钟：scene.time.now 在 create() 里还是上一次运行时的旧值
       const gameStart = scene.game.loop.time;
       const realStart = now();
-      await run(scene, ...args);
+      // 特效代码出错时只记录，不让异常卡住下一题
+      let failed = false;
+      await run(scene, ...args).catch((err: unknown) => {
+        failed = true;
+        console.error(`[effects] ${effectsId}.${name} 出错`, err);
+      });
       recordDuration(scene, {
         effects: effectsId,
         name,
         gameMs: Math.round(scene.game.loop.time - gameStart),
         realMs: Math.round(now() - realStart),
+        ...(failed ? { failed } : {}),
       });
     };
 
