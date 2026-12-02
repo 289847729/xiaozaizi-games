@@ -73,7 +73,7 @@ describe('ProgressStore', () => {
     expect(p.games.compare.totalAnswered).toBe(4); // 统计保留
     expect((p.games as Record<string, unknown>).count).toBeUndefined();
     expect(p.symbolIntroCount).toEqual({ plus: 0, minus: 0, equal: 0 });
-    expect(p.settings).toEqual({ bgm: true });
+    expect(p.settings).toEqual({ bgm: true, playLimitMin: 15 });
     expect(p.history).toEqual([{ ts: 200, game: 'compare', level: 2, firstTry: false }]);
   });
 
@@ -91,11 +91,11 @@ describe('ProgressStore', () => {
 
     const store = new ProgressStore(storage);
     expect(store.getStars()).toBe(7);
-    expect(store.getSettings()).toEqual({ bgm: true });
+    expect(store.getSettings()).toEqual({ bgm: true, playLimitMin: 15 });
 
     store.setBgmEnabled(false);
     const reloaded = new ProgressStore(storage);
-    expect(reloaded.getSettings()).toEqual({ bgm: false });
+    expect(reloaded.getSettings()).toEqual({ bgm: false, playLimitMin: 15 });
   });
 
   it('v2.4 setUnlockedLevel：第 N 关成为当前关，第 N 关及以后的过关记录删掉，更低的保留', () => {
@@ -167,7 +167,7 @@ describe('ProgressStore', () => {
     expect(p.stars).toBe(137);
     expect(p.lastTheme).toBe('animals');
     expect(p.symbolIntroCount).toEqual({ plus: 3, minus: 3, equal: 3 });
-    expect(p.settings).toEqual({ bgm: false });
+    expect(p.settings).toEqual({ bgm: false, playLimitMin: 15 });
     expect(p.history).toEqual([{ ts: 5, game: 'arith', level: 4, firstTry: true }]);
     expect(p.lastRound).toEqual({});
     expect(p.missedLastRound).toEqual({});
@@ -237,5 +237,30 @@ describe('ProgressStore', () => {
     store.addStars(3);
     store.reset();
     expect(store.getStars()).toBe(0);
+  });
+  it('M7：休息提醒默认 15 分钟，只接受 0/10/15/20；restUntil 能保存和清除；重置进度保留家长设置', () => {
+    const storage = new MemoryStorage();
+    const store = new ProgressStore(storage);
+    expect(store.getSettings().playLimitMin).toBe(15);
+    store.setPlayLimit(10);
+    store.setBgmEnabled(false);
+    store.setRestUntil(123456);
+    store.addStars(7);
+    store.recordAnswer('arith', 1, true);
+    const reloaded = new ProgressStore(storage);
+    expect(reloaded.getSettings()).toEqual({ bgm: false, playLimitMin: 10 });
+    expect(reloaded.getRestUntil()).toBe(123456);
+    reloaded.setRestUntil(0);
+    expect(new ProgressStore(storage).getRestUntil()).toBe(0);
+    reloaded.reset();
+    const afterReset = new ProgressStore(storage);
+    expect(afterReset.getStars()).toBe(0);
+    expect(afterReset.getGameProgress('arith').totalAnswered).toBe(0);
+    expect(afterReset.getSettings()).toEqual({ bgm: false, playLimitMin: 10 });
+    // 非法值回到默认 15
+    const raw = JSON.parse(storage.getItem(PROGRESS_STORAGE_KEY) as string);
+    raw.settings.playLimitMin = 7;
+    storage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(raw));
+    expect(new ProgressStore(storage).getSettings().playLimitMin).toBe(15);
   });
 });

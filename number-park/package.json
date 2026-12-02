@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "playtest": "node tools/playtest.mjs --project . --scenario playtest",
-    "playtest:build": "node tools/playtest.mjs --project . --mode build --scenario playtest/smoke.mjs --out .playtest/smoke && node tools/playtest.mjs --project . --mode build --scenario playtest/themes.mjs --out .playtest/themes",
+    "playtest": "node tools/playtest.mjs --project . --scenario playtest/smoke.mjs --out .playtest/smoke && node tools/playtest.mjs --project . --scenario playtest/extra/parent.mjs --out .playtest/parent && node tools/playtest.mjs --project . --scenario playtest/extra/themes.mjs --out .playtest/themes",
+    "playtest:build": "node tools/playtest.mjs --project . --mode build --scenario playtest/smoke.mjs --out .playtest/smoke && node tools/playtest.mjs --project . --mode build --scenario playtest/extra/parent.mjs --out .playtest/parent && node tools/playtest.mjs --project . --mode build --scenario playtest/extra/themes.mjs --out .playtest/themes",
     "check:assets": "node tools/check_assets.mjs",
     "verify": "npm run check:assets && npm run typecheck && npm test && npm run playtest:build",
     "verify:remote": "bash tools/verify-remote.sh"

@@ -62,8 +62,10 @@ export const AUDIO_CONFIG = {
   bgmVolumeNormal: 0.2,
   bgmVolumeDucked: 0.08,
   voiceVolume: 1.0,
-  sfxVolume: 0.75,
-  musicVolume: 0.6,
+  // M7：音效文件统一到 −21 dB RMS（和旁白同级），播放时再低约 4 dB，不盖过旁白
+  sfxVolume: 0.6,
+  // M7：奖励页小曲和“全部答对”语音同时开始，小曲压低一点
+  musicVolume: 0.45,
 } as const;
 
 export const FONT_NUMBER = 'NumberFont, "Arial Rounded MT Bold", "Nunito", sans-serif';
@@ -88,4 +90,5 @@ export const REGISTRY_KEYS = {
   THEMES: 'themeRegistry',
   AUDIO: 'audioManager',
   DIFFICULTY: 'difficultyEngine',
+  PLAY_TIMER: 'playTimer',
 } as const;

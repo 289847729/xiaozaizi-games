@@ -40,8 +40,10 @@ export interface Progress {
   lastTheme?: ThemeId;
   symbolIntroCount: SymbolIntroCount;
   history: AnswerHistoryEntry[];
-  /** §5.1 家长设置；旧数据缺失时补默认值 { bgm: true }。 */
-  settings: { bgm: boolean };
+  /** §5.1 / §7 家长设置；旧数据缺失的字段补默认值。 */
+  settings: Settings;
+  /** M7：休息锁定到什么时候（毫秒时间戳）；没有锁定时不存在。 */
+  restUntil?: number;
   /** v2.2：上一关的题目签名（如 "add:3:2"），用于去重；旧数据缺失时补 {}。 */
   lastRound: RoundSignatures;
   /** v2.2：上一关答错过的题目签名，用于错题再出；旧数据缺失时补 {}。 */
@@ -49,6 +51,20 @@ export interface Progress {
 }
 
 export type RoundSignatures = Partial<Record<GameId, string[]>>;
+
+/** §7 单次游玩时长提醒（分钟），0 = 关闭。 */
+export const PLAY_LIMIT_OPTIONS = [0, 10, 15, 20] as const;
+export type PlayLimitMinutes = (typeof PLAY_LIMIT_OPTIONS)[number];
+
+export interface Settings {
+  bgm: boolean;
+  /** M7：默认 15 分钟（用户确认）。 */
+  playLimitMin: PlayLimitMinutes;
+}
+
+function defaultSettings(): Settings {
+  return { bgm: true, playLimitMin: 15 };
+}
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -85,7 +101,7 @@ export function createDefaultProgress(): Progress {
     stars: 0,
     symbolIntroCount: defaultSymbolIntroCount(),
     history: [],
-    settings: { bgm: true },
+    settings: defaultSettings(),
     lastRound: {},
     missedLastRound: {},
   };
@@ -105,10 +121,12 @@ function parseRoundSignatures(raw: unknown): RoundSignatures {
   return out;
 }
 
-function parseSettings(raw: unknown): { bgm: boolean } {
-  if (!raw || typeof raw !== 'object') return { bgm: true };
+function parseSettings(raw: unknown): Settings {
+  const d = defaultSettings();
+  if (!raw || typeof raw !== 'object') return d;
   const s = raw as Record<string, unknown>;
-  return { bgm: typeof s.bgm === 'boolean' ? s.bgm : true };
+  const limit = PLAY_LIMIT_OPTIONS.find((v) => v === s.playLimitMin);
+  return { bgm: typeof s.bgm === 'boolean' ? s.bgm : d.bgm, playLimitMin: limit ?? d.playLimitMin };
 }
 
 function isValidNumber(v: unknown, min = 0): v is number {
@@ -211,6 +229,7 @@ function parseProgress(raw: string | null): Progress | null {
       symbolIntroCount,
       history,
       settings,
+      ...(isValidNumber(data.restUntil, 1) ? { restUntil: data.restUntil } : {}),
       lastRound,
       missedLastRound,
     };
@@ -332,8 +351,24 @@ export class ProgressStore {
     this.save();
   }
 
-  getSettings(): { bgm: boolean } {
+  getSettings(): Settings {
     return { ...this.state.settings };
+  }
+
+  setPlayLimit(minutes: PlayLimitMinutes): void {
+    this.state.settings.playLimitMin = minutes;
+    this.save();
+  }
+
+  /** M7：休息锁定截止时间（毫秒时间戳），没锁时返回 0。 */
+  getRestUntil(): number {
+    return this.state.restUntil ?? 0;
+  }
+
+  setRestUntil(ts: number): void {
+    if (ts > 0) this.state.restUntil = ts;
+    else delete this.state.restUntil;
+    this.save();
   }
 
   setBgmEnabled(enabled: boolean): void {
@@ -374,8 +409,11 @@ export class ProgressStore {
     this.save();
   }
 
+  /** §7 重置全部进度：关卡、星星、统计、题目记录清零；家长设置（背景音乐、休息提醒）保留。 */
   reset(): Progress {
+    const settings = this.state.settings;
     this.state = createDefaultProgress();
+    this.state.settings = { ...settings };
     this.save();
     return this.getProgress();
   }

@@ -129,6 +129,8 @@ export class PreloadScene extends Phaser.Scene {
       'map.level.6',
       'map.level.7',
       'fx.combo',
+      'rest.eyes',
+      'rest.done',
       'reward.perfect',
       'reward.finished',
       'level.start.1',

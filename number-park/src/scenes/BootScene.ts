@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { REGISTRY_KEYS, SCENE_KEYS } from '../config';
 import { DifficultyEngine } from '../core/DifficultyEngine';
 import { ProgressStore } from '../core/ProgressStore';
+import { PlayTimer } from '../core/PlayTimer';
 import { ThemeRegistry } from '../core/ThemeRegistry';
 
 /** 启动引导场景：加载数字字体、初始化存储与主题注册表。 */
@@ -18,6 +19,7 @@ export class BootScene extends Phaser.Scene {
     this.game.registry.set(REGISTRY_KEYS.PROGRESS, store);
     this.game.registry.set(REGISTRY_KEYS.DIFFICULTY, difficulty);
     this.game.registry.set(REGISTRY_KEYS.THEMES, themes);
+    this.game.registry.set(REGISTRY_KEYS.PLAY_TIMER, new PlayTimer(this.game, store));
 
     await this.loadNumberFont();
     this.scene.start(SCENE_KEYS.PRELOAD);

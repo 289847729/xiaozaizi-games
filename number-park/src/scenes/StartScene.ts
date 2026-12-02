@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { FONT_NUMBER, FONT_UI, REGISTRY_KEYS, SCENE_KEYS } from '../config';
+import { REST_LOCK_MS, type PlayTimer } from '../core/PlayTimer';
 import { AudioManager } from '../core/AudioManager';
+import type { ProgressStore } from '../core/ProgressStore';
 import type { ThemeRegistry } from '../core/ThemeRegistry';
 import { BigButton } from '../ui/BigButton';
 import { ParentGear } from '../ui/ParentGear';
@@ -21,8 +23,15 @@ export class StartScene extends Phaser.Scene {
     super(SCENE_KEYS.START);
   }
 
-  create(): void {
+  /** M7：休息锁定中（试玩测试用）。 */
+  public resting = false;
+  private restLayer?: Phaser.GameObjects.Container;
+
+  create(data?: { rest?: boolean }): void {
     const { width, height } = this.scale;
+    this.resting = false;
+    const timer = this.game.registry.get(REGISTRY_KEYS.PLAY_TIMER) as PlayTimer | undefined;
+    timer?.stopSession();
     const themes = this.game.registry.get(REGISTRY_KEYS.THEMES) as ThemeRegistry;
     const defaultTheme = themes.getDefaultTheme();
 
@@ -113,14 +122,72 @@ export class StartScene extends Phaser.Scene {
 
     btn.add([mascot, playRow, startLabel]);
 
-    this.input.keyboard?.once('keydown-SPACE', () => this.enterGame());
-    this.input.keyboard?.once('keydown-ENTER', () => this.enterGame());
+    // 用 on 而不是 once：休息锁定时按键会被忽略，解锁后还要能用
+    this.input.keyboard?.on('keydown-SPACE', () => this.enterGame());
+    this.input.keyboard?.on('keydown-ENTER', () => this.enterGame());
 
     this.parentGear = new ParentGear(this, { x: width - 110, y: height - 100, returnTo: SCENE_KEYS.START });
+
+    const remaining = timer?.restRemainingMs() ?? 0;
+    if (remaining > 0) this.showRest(!!data?.rest);
+  }
+
+  /**
+   * §7 休息锁定（M7，用户确认）：主角 + 1 分钟倒计时圆环，“开始”变灰点不了，到时间自动恢复。
+   * 家长齿轮照常能用。
+   */
+  private showRest(justStarted: boolean): void {
+    const { width } = this.scale;
+    this.resting = true;
+    this.startButton?.setDisabled(true);
+    const audio = AudioManager.get(this);
+    if (justStarted) audio.playSequence(['rest.eyes']);
+
+    const cx = width / 2;
+    const cy = 590;
+    const bg = this.add.graphics();
+    bg.fillStyle(0xffffff, 0.92);
+    bg.fillRoundedRect(-360, -250, 720, 500, 60);
+    const store = this.game.registry.get(REGISTRY_KEYS.THEMES) as ThemeRegistry;
+    const mascot = this.add.image(0, -40, `${store.getDefaultTheme().id}-mascot-think`).setDisplaySize(200, 200);
+    const ring = this.add.graphics();
+    const label = this.add
+      .text(0, 160, '休息一下眼睛吧', { fontFamily: FONT_UI, fontSize: '56px', fontStyle: 'bold', color: '#1e3a5f' })
+      .setOrigin(0.5);
+    this.restLayer = this.add.container(cx, cy, [bg, ring, mascot, label]).setDepth(30);
+
+    const timerRef = this.game.registry.get(REGISTRY_KEYS.PLAY_TIMER) as PlayTimer;
+    const draw = () => {
+      const left = timerRef.restRemainingMs();
+      const p = left / REST_LOCK_MS;
+      ring.clear();
+      ring.lineStyle(18, 0xe2e8f0, 1);
+      ring.strokeCircle(0, -40, 130);
+      ring.lineStyle(18, 0x38bdf8, 1);
+      ring.beginPath();
+      ring.arc(0, -40, 130, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, false);
+      ring.strokePath();
+      if (left <= 0) this.endRest();
+    };
+    draw();
+    const ev = this.time.addEvent({ delay: 250, loop: true, callback: draw });
+    this.events.once('shutdown', () => ev.remove(false));
+  }
+
+  private endRest(): void {
+    if (!this.resting) return;
+    this.resting = false;
+    (this.game.registry.get(REGISTRY_KEYS.PROGRESS) as ProgressStore).setRestUntil(0);
+    this.restLayer?.destroy(true);
+    this.restLayer = undefined;
+    this.startButton?.setDisabled(false);
+    AudioManager.get(this).playSequence(['rest.done']);
   }
 
   private enterGame(): void {
+    if (this.resting) return;
     AudioManager.get(this).unlock();
+    (this.game.registry.get(REGISTRY_KEYS.PLAY_TIMER) as PlayTimer | undefined)?.startSession();
     try {
       if (!this.scale.isFullscreen) {
         this.scale.startFullscreen();

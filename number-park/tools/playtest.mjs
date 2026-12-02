@@ -31,6 +31,7 @@
  *   --video            Record video of the session into --out.
  *   --trace            Write a Playwright trace into --out (open with `npx playwright show-trace`).
  *   --slowmo MS        Delay between input actions, for watching a repro in --headed.
+ * Steps also support { action: 'reload' }: reload the page keeping localStorage.
  *   --browser PATH     Use a specific Chromium binary instead of Playwright's own
  *                      download. Also read from PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH.
  *
@@ -435,7 +436,8 @@ function shotPath(outDir, index, name) {
  * blocks, and `prefix` labels steps with their repeat iteration.
  */
 async function runSteps(ctx, steps) {
-  const { page, canvas, outDir } = ctx;
+  const { page, outDir } = ctx;
+  let canvas = ctx.canvas;
   let failures = 0;
 
   for (const [i, step] of steps.entries()) {
@@ -446,6 +448,16 @@ async function runSteps(ctx, steps) {
       case 'wait':
         await page.waitForTimeout(step.ms ?? 500);
         break;
+
+      // Reload the page WITHOUT clearing storage — "does progress survive a refresh?"
+      case 'reload': {
+        await page.reload({ waitUntil: 'load', timeout: 60000 });
+        await page.waitForSelector('canvas', { timeout: 15000, state: 'attached' });
+        canvas = ctx.canvas = await page.$('canvas');
+        await page.waitForTimeout((step.settle ?? 3000) * SLOW);
+        await page.evaluate(FIND_GAME);
+        break;
+      }
 
       case 'key':
         await page.keyboard.down(step.key);

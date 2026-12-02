@@ -196,6 +196,9 @@ function buildManifest() {
   manifest['map.unlock'] = '新的一关打开啦！';
   manifest['map.allclear'] = '太棒了！后面的关还在准备中哦';
   manifest['fx.combo'] = '连对三题，太厉害了！';
+  // M7：游玩时长提醒（§7）
+  manifest['rest.eyes'] = '我们休息一下眼睛吧';
+  manifest['rest.done'] = '休息好啦，可以继续玩啦！';
   manifest['reward.perfect'] = '全部答对，你真棒！';
   manifest['reward.finished'] = '完成啦！再来一次就能拿到全部金星！';
   for (let n = 1; n <= 7; n++) {
