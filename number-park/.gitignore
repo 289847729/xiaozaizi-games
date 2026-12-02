@@ -13,3 +13,4 @@ public/assets/private/*
 public/assets/private/ultraman/*
 !public/assets/private/ultraman/README.md
 public/audio/private/
+.launcher.log
