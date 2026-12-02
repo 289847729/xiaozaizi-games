@@ -475,7 +475,7 @@ export class ArithScene extends Phaser.Scene {
 
     // L1~L3 有图模式
     const stage = this.add.graphics();
-    stage.fillStyle(0xffffff, 0.84);
+    stage.fillStyle(0xffffff, 0.92); // M6.1：太空背景改成彩色卡通地球后，物件框更实一点，数物件不分心
     stage.fillRoundedRect(50, 304, 1820, 434, 42);
     stage.lineStyle(5, 0xbae6fd, 0.95);
     stage.strokeRoundedRect(50, 304, 1820, 434, 42);

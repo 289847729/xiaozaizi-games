@@ -55,7 +55,7 @@ const THEME_VOICES = {
     praise: ['嘀嘀，你真棒！', '小汽车为你按喇叭！', '太棒了，全速前进！'],
   },
   space: {
-    items: [['rocket', '火箭'], ['ufo', '飞碟'], ['star', '星星'], ['saturn', '土星']],
+    items: [['rocket', '火箭'], ['star', '星星'], ['saturn', '土星'], ['moon', '月亮']],
     add: (x) => `${x}又飞来啦！`,
     sub: (x) => `有的${x}飞走啦！`,
     sequence: '小火箭要飞过去，空的陨石是几？',

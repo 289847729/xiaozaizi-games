@@ -1619,14 +1619,12 @@
   "act.add.police": "8b9cd9755ca2bf6e",
   "act.sub.stegosaurus": "89f0ff59af0f4f8f",
   "theme.space.item.saturn": "4fc4120a55d72188",
-  "theme.space.item.ufo": "4d368dfce4b3c53e",
   "act.sub.ankylosaurus": "99c852b541804fc3",
   "act.add.firetruck": "f01dfbb2423d7f0e",
   "praise.dinosaurs.1": "891a555e245bc6ab",
   "q.sequence.tens.vehicles": "6fc511b64ff49836",
   "praise.ultraman.3": "61d809301bead346",
   "praise.vehicles.3": "c234236b1a475885",
-  "act.add.ufo": "c94c65fe59ff4fd5",
   "act.sub.police": "354ce2ea51e8d052",
   "theme.dinosaurs.item.brontosaurus": "6596a3c75e5a4646",
   "act.sub.firetruck": "7ccb80ebaa5b506f",
@@ -1634,8 +1632,10 @@
   "act.add.saturn": "aa00f50b7865c3d1",
   "praise.space.1": "f174c2ccb99f04a9",
   "act.add.triceratops": "387b3f4b9500f8d5",
-  "act.sub.ufo": "e06ab0e568e52493",
   "theme.vehicles.item.ambulance": "9728b4ab045784e3",
   "rest.done": "8001f920fd8164c7",
-  "rest.eyes": "0169105d020130ee"
+  "rest.eyes": "0169105d020130ee",
+  "theme.space.item.moon": "dbdea41b761058cb",
+  "act.add.moon": "c41a82434b919348",
+  "act.sub.moon": "1564bc3b861d5e2f"
 }

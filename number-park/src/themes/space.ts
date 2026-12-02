@@ -13,9 +13,9 @@ export const spaceTheme: ThemeConfig = {
   },
   items: [
     { id: 'rocket', image: 'assets/themes/space/rocket.png', measureWord: '艘', nameAudio: 'theme.space.item.rocket', label: '火箭' },
-    { id: 'ufo', image: 'assets/themes/space/ufo.png', measureWord: '个', nameAudio: 'theme.space.item.ufo', label: '飞碟' },
     { id: 'star', image: 'assets/themes/space/star.png', measureWord: '颗', nameAudio: 'theme.space.item.star', label: '星星' },
     { id: 'saturn', image: 'assets/themes/space/saturn.png', measureWord: '颗', nameAudio: 'theme.space.item.saturn', label: '土星' },
+    { id: 'moon', image: 'assets/themes/space/moon.png', measureWord: '个', nameAudio: 'theme.space.item.moon', label: '月亮' },
   ],
   pathTile: 'assets/themes/space/path.png',
   palette: {
@@ -30,4 +30,6 @@ export const spaceTheme: ThemeConfig = {
   effects: 'space',
   map: { title: '太空站' },
   sequenceLane: 'sky',
+  // v2.9（M6.1）：主角是卡通宇航员，只有一张图，三种状态用动画区分
+  mascotMotion: true,
 };

@@ -27,15 +27,15 @@
 - **背景**（`bg.png`）：Kenney Background Elements Redux 的 `backgroundColorGrass.png`，CC0
 - **踏脚石**（`path.png`）：[Kenney — New Platformer Pack](https://kenney.nl/assets/new-platformer-pack) 的 `Tiles/Double/sign.png`，CC0
 
-### 太空主题（`public/assets/themes/space/`）
-- **主角**（`mascot-*.png`）：[Kenney — Platformer Art Deluxe](https://kenney.nl/assets/platformer-art-deluxe) 的 `alienGreen_stand` / `alienGreen_jump` / `alienGreen_hurt`，CC0
+### 太空主题（`public/assets/themes/space/`，v2.9 重做）
+- **主角**（`mascot-*.png`，三种状态同一张图，靠动画区分）：Openclipart [Waving Astronaut](https://openclipart.org/detail/304180)（作者 Firkin），**Public Domain**
 - **物件**：
-  - `rocket.png` ← [Kenney — Space Shooter Extension](https://kenney.nl/assets/space-shooter-extension) `spaceRockets_002.png`，CC0
-  - `ufo.png` ← [Kenney — Alien UFO Pack](https://kenney.nl/assets/alien-ufo-pack) `shipGreen_manned.png`，CC0
+  - `rocket.png` ← Openclipart [Cartoon Moon Rocket remix 6](https://openclipart.org/detail/261327)（作者 rygle），Public Domain
   - `star.png` ← Openclipart [Smiling Star](https://openclipart.org/detail/286833)（作者 GDJ），Public Domain
   - `saturn.png` ← Openclipart [Happy Saturn](https://openclipart.org/detail/349806)（作者 Hyperslower），Public Domain
-- **背景**（`bg.png`）：[Kenney — Space Shooter Remastered](https://kenney.nl/assets/space-shooter-redux) `Backgrounds/purple.png` 平铺，四周点缀 [Kenney — Planets](https://kenney.nl/assets/planets) 的 `planet00/02/05/09.png` 和 Space Shooter 的 `Power-ups/star_gold.png`，CC0
-- **踏脚石**（`path.png`）：Kenney Space Shooter Extension 的 `Meteors/spaceMeteors_001.png`，CC0
+  - `moon.png` ← Openclipart [Moon Happy Glowing](https://openclipart.org/detail/338443)（作者 Technaturally），Public Domain
+- **背景**（`bg.png`，封面也从它裁）：**“Space Cartoon Background” by aetherna**，来源 https://opengameart.org/content/space-cartoon-background ，授权 **CC-BY 3.0**（https://creativecommons.org/licenses/by/3.0/）。修改：按高度裁成 16:9（取右侧）并缩放到 1920×1080。
+- **踏脚石**（`path.png`）：[Kenney — Space Shooter Extension](https://kenney.nl/assets/space-shooter-extension) 的 `Meteors/spaceMeteors_001.png`，CC0
 
 ### 奥特曼主题（`public/assets/private/ultraman/`）
 - 来源：用户本地自备图片，受 `.gitignore` 严格忽略，不随仓库分发。
